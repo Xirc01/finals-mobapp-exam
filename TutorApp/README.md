@@ -1,45 +1,44 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Desktop (JVM), Server.
+# Peer Tutor
 
-* [/app/iosApp](./app/iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose
-  Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+A Kotlin Multiplatform app for students to find peer tutors and for honor-society
+tutors to manage help requests and sessions. The shared Compose UI follows the
+screens in `Peer-Tutor-Wireframes-Student_and_Honor_Society.pdf`.
 
-* [/app/shared](./app/shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-    - [commonMain](./app/shared/src/commonMain/kotlin) is for code that’s common for all targets.
-    - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-      For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-      the [iosMain](./app/shared/src/iosMain/kotlin) folder would be the right place for such calls.
-      Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./app/shared/src/jvmMain/kotlin)
-      folder is the appropriate location.
+## Features
 
-* [/core](./core/src) is for the code that will be shared between all targets in the project.
-  The most important subfolder is [commonMain](./core/src/commonMain/kotlin). If preferred, you
-  can add code to the platform-specific folders here too.
+- Choose a student or tutor role and set a display nickname.
+- Search tutors by name or subject; filter by subject, availability, and meeting mode.
+- View tutor bios, subjects, schedules, and meeting modes, then send a help request.
+- Review, accept, decline, or cancel requests. Conflicting accepted sessions cannot
+  be booked at overlapping times.
+- Track upcoming and completed sessions, save a reminder preference, and keep session notes.
+- Edit a tutor profile and manage accepting requests.
+- Filter request lists and adjust the app theme, tutor sorting, and nickname.
 
-* [/server](./server/src/main/kotlin) is for the Ktor server application.
+The app runs locally with sample tutor profiles. Requests, profile settings, and
+session notes are stored on the device; there is no account sign-in or remote
+sync. The app does not collect student numbers or passwords.
 
-### Running the apps
+## Build and test
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and
-options:
+- Android: `.\gradlew.bat :app:androidApp:assembleDebug`
+- Shared/Desktop tests: `.\gradlew.bat :app:shared:jvmTest`
+- Desktop: `.\gradlew.bat :app:desktopApp:run`
+- iOS: open `app/iosApp` in Xcode on macOS.
 
-- Android app: `./gradlew :app:androidApp:assembleDebug`
-- Desktop app:
-    - Hot reload: `./gradlew :app:desktopApp:hotRun --auto`
-    - Standard run: `./gradlew :app:desktopApp:run`
-- Server: `./gradlew :server:run`
-- iOS app: open the [/app/iosApp](./app/iosApp) directory in Xcode and run it from there.
+Shared Compose code is in `app/shared/src/commonMain`. Local preferences use
+Android SharedPreferences, iOS UserDefaults, and Java Preferences on desktop.
 
-### Running tests
+## Code organization
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+- `data/local` and `data/repository` load and save app data through the platform
+  storage adapter.
+- `domain/model`, `domain/repository`, `domain/usecase`, and `domain/validation`
+  contain the app's business types, operations, and input rules.
+- `presentation` holds the shared app state; `di/AppContainer` wires it to the
+  local repositories.
+- `ui/screens`, `ui/navigation`, `ui/components`, and `ui/theme` contain the
+  Compose interface.
 
-- Android tests: `./gradlew :app:shared:testAndroidHostTest`
-- Desktop tests: `./gradlew :app:shared:jvmTest`
-- Server tests: `./gradlew :server:test`
-- iOS tests: `./gradlew :app:shared:iosSimulatorArm64Test`
-
----
-
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+Remote APIs and Room database folders are intentionally unused: this version
+uses local preferences and does not have a configured backend or Room dependency.

@@ -1,2 +1,34 @@
 package compose.project.tutorapp.domain.usecase
 
+import compose.project.tutorapp.domain.model.Tutor
+import compose.project.tutorapp.domain.repository.TutorRepository
+import compose.project.tutorapp.domain.validation.RequestValidator
+
+class UpdateTutorProfileUseCase(private val repository: TutorRepository) {
+    operator fun invoke(
+        name: String,
+        bio: String,
+        subjects: List<String>,
+        availability: String,
+        mode: String
+    ) {
+        val cleanSubjects = subjects.map(String::trim).filter(String::isNotEmpty).distinct()
+        RequestValidator.validateTutorProfile(cleanSubjects)
+        val cleanAvailability = availability.trim().ifBlank { "Message me to find a time" }
+        val tutor = Tutor(
+            id = SELF_TUTOR_ID,
+            name = name,
+            school = "Honor Society",
+            subjects = cleanSubjects,
+            rating = "Honor Society",
+            bio = bio.trim().ifBlank { "Ready to help classmates reach their goals." },
+            availability = cleanAvailability,
+            mode = mode
+        )
+        repository.saveTutors(repository.getTutors().filterNot { it.id == SELF_TUTOR_ID } + tutor)
+    }
+
+    private companion object {
+        const val SELF_TUTOR_ID = "self"
+    }
+}

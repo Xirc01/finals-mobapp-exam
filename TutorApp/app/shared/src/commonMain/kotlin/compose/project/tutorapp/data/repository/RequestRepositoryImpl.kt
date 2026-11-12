@@ -1,2 +1,70 @@
 package compose.project.tutorapp.data.repository
 
+import compose.project.tutorapp.data.local.AppStorage
+import compose.project.tutorapp.data.local.RecordCodec
+import compose.project.tutorapp.domain.model.RequestStatus
+import compose.project.tutorapp.domain.model.TutorRequest
+import compose.project.tutorapp.domain.repository.RequestRepository
+
+class RequestRepositoryImpl(private val storage: AppStorage) : RequestRepository {
+    override fun getRequests(): List<TutorRequest> =
+        RecordCodec.decode(storage.get(KEY_REQUEST_IDS).orEmpty()).orEmpty().mapNotNull { id ->
+            val fields = storage.get("$KEY_REQUESTS.$id")?.let(RecordCodec::decode)
+                ?.takeIf { it.size == REQUEST_FIELD_COUNT } ?: return@mapNotNull null
+            val status = runCatching { RequestStatus.valueOf(fields[8]) }.getOrNull()
+                ?: return@mapNotNull null
+            TutorRequest(
+                id = fields[0],
+                studentName = fields[1],
+                tutorId = fields[2],
+                tutorName = fields[3],
+                subject = fields[4],
+                topic = fields[5],
+                details = fields[6],
+                preferredTime = fields[7],
+                status = status,
+                declineReason = fields[9]
+            )
+        }
+
+    override fun saveRequests(requests: List<TutorRequest>) {
+        val previousIds = RecordCodec.decode(storage.get(KEY_REQUEST_IDS).orEmpty()).orEmpty()
+        val currentIds = requests.map { it.id }
+        requests.forEach { request ->
+            storage.put(
+                "$KEY_REQUESTS.${request.id}",
+                RecordCodec.encode(
+                    listOf(
+                        request.id,
+                        request.studentName,
+                        request.tutorId,
+                        request.tutorName,
+                        request.subject,
+                        request.topic,
+                        request.details,
+                        request.preferredTime,
+                        request.status.name,
+                        request.declineReason
+                    )
+                )
+            )
+        }
+        storage.put(KEY_REQUEST_IDS, RecordCodec.encode(currentIds))
+        (previousIds - currentIds.toSet()).forEach { id ->
+            storage.remove("$KEY_REQUESTS.$id")
+        }
+    }
+
+    override fun nextRequestId(): String {
+        val nextId = storage.get(KEY_NEXT_ID)?.toIntOrNull() ?: 1
+        storage.put(KEY_NEXT_ID, (nextId + 1).toString())
+        return "request-$nextId"
+    }
+
+    private companion object {
+        const val KEY_REQUESTS = "requests"
+        const val KEY_REQUEST_IDS = "request.ids"
+        const val KEY_NEXT_ID = "request.nextId"
+        const val REQUEST_FIELD_COUNT = 10
+    }
+}
