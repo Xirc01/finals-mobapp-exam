@@ -52,6 +52,10 @@ fun FindTutorsScreen(tutors: List<Tutor>, sort: TutorSort, onTutor: (Tutor) -> U
         }
 
     PageContent {
+        InfoPanel(
+            "Find your study match",
+            "Browse peer tutors by subject, availability, and preferred session mode."
+        )
         AppField("Search name or subject", query, { query = it }, singleLine = true)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -64,7 +68,7 @@ fun FindTutorsScreen(tutors: List<Tutor>, sort: TutorSort, onTutor: (Tutor) -> U
             }
         }
         Text(
-            "Peer tutors from your school",
+            "${filtered.size} peer tutor${if (filtered.size == 1) "" else "s"} ready to help",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -80,7 +84,13 @@ fun FindTutorsScreen(tutors: List<Tutor>, sort: TutorSort, onTutor: (Tutor) -> U
 
 @Composable
 fun TutorListCard(tutor: Tutor, onClick: () -> Unit) {
-    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),

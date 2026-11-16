@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,7 +51,8 @@ fun AppPage(
                 Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 if (back != null) {
                     TextButton(onClick = back, contentPadding = PaddingValues(0.dp)) {
@@ -58,20 +60,22 @@ fun AppPage(
                     }
                 }
                 Text(
-                    text = title,
+                    text = if (back == null) "Peer Tutor · $title" else title,
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = if (back == null) 0.dp else 16.dp)
                 )
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
         },
         bottomBar = {
             if (tabs.isNotEmpty()) {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)) {
                     tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = selectedTab == tab,
                             onClick = { onTab(tab) },
-                            icon = {},
+                            icon = { Text(tabIcon(tab), fontSize = 18.sp) },
                             label = { Text(tab) }
                         )
                     }
@@ -88,4 +92,13 @@ fun AppPage(
             content()
         }
     }
+}
+
+private fun tabIcon(tab: String): String = when (tab) {
+    "Tutors" -> "⌕"
+    "Requests", "Sessions" -> "◷"
+    "Settings" -> "⚙"
+    "Help" -> "✦"
+    "Profile" -> "◉"
+    else -> "•"
 }

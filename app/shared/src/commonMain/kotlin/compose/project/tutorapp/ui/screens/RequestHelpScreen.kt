@@ -42,7 +42,7 @@ fun RequestHelpScreen(
     val datePickerState = rememberDatePickerState()
 
     PageContent {
-        Text("To: ${tutor.name}", style = MaterialTheme.typography.titleMedium)
+        InfoPanel("Requesting help from ${tutor.name}", "Complete the details below so your tutor can prepare.")
         FilterDropdown("Subject", subject, tutor.subjects) { subject = it }
         AppField("Topic (what do you need help with?)", topic, { topic = it }, singleLine = true, maxLength = 120)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

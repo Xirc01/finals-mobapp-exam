@@ -28,15 +28,22 @@ import compose.project.tutorapp.ui.components.*
 @Composable
 fun TutorProfileScreen(tutor: Tutor, canRequest: Boolean, onRequest: () -> Unit) {
     PageContent {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
         ) {
-            Avatar(tutor.name, large = true)
-            Column {
-                Text(tutor.name, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("${tutor.school}  ·  ★ ${tutor.rating}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                Modifier.fillMaxWidth().padding(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Avatar(tutor.name, large = true)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(tutor.name, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("${tutor.school}  ·  ★ ${tutor.rating}", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    StatusBadge("Peer tutor")
+                }
             }
         }
         SectionTitle("About")

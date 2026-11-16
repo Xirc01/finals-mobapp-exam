@@ -40,7 +40,12 @@ fun SettingsScreen(
         OutlinedButton(onClick = { onNickname(nickname) }, modifier = Modifier.fillMaxWidth()) {
             Text("Save nickname")
         }
-        SectionTitle("Theme")
+        SectionTitle("Appearance")
+        Text(
+            "Choose the look that feels best for you.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium
+        )
         ChoiceRow(listOf("Light", "Dark"), if (state.themeDark) "Dark" else "Light") {
             state.updateTheme(it == "Dark")
         }

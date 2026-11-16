@@ -1,6 +1,7 @@
 package compose.project.tutorapp.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,8 +27,8 @@ import compose.project.tutorapp.domain.model.TutorRequest
 @Composable
 fun PageContent(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
     )
 }
@@ -39,7 +40,13 @@ fun RequestCard(
     onClick: () -> Unit,
     actions: @Composable () -> Unit
 ) {
-    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+    ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -104,9 +111,15 @@ fun ChoiceRow(
     ) {
         choices.forEach { choice ->
             if (selected == choice) {
-                Button(onClick = { onSelect(choice) }) { Text(labels[choice] ?: choice) }
+                Button(
+                    onClick = { onSelect(choice) },
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text(labels[choice] ?: choice) }
             } else {
-                OutlinedButton(onClick = { onSelect(choice) }) { Text(labels[choice] ?: choice) }
+                OutlinedButton(
+                    onClick = { onSelect(choice) },
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text(labels[choice] ?: choice) }
             }
         }
     }
@@ -129,6 +142,11 @@ fun AppField(
         modifier = modifier.fillMaxWidth(),
         singleLine = singleLine,
         minLines = minLines,
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+        ),
         supportingText = if (maxLength != null) {
             { Text("${value.length} / $maxLength") }
         } else {
@@ -198,8 +216,39 @@ fun StatusBadge(label: String) {
 }
 
 @Composable
+fun InfoPanel(title: String, message: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+    ) {
+        Column(
+            Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+}
+
+@Composable
 fun SectionTitle(title: String) {
-    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            modifier = Modifier.size(width = 4.dp, height = 20.dp),
+            shape = RoundedCornerShape(4.dp),
+            color = MaterialTheme.colorScheme.primary
+        ) {}
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
 }
 
 @Composable
@@ -217,12 +266,18 @@ fun ErrorText(message: String) {
 
 @Composable
 fun EmptyState(title: String, message: String) {
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 30.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
     ) {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
