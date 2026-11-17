@@ -4,9 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import compose.project.tutorapp.data.remote.firebase.GoogleAuthLauncher
 import compose.project.tutorapp.domain.model.Tutor
 import compose.project.tutorapp.domain.model.UserRole
+import compose.project.tutorapp.domain.validation.AuthValidator
 import compose.project.tutorapp.di.AppContainer
 import compose.project.tutorapp.ui.components.EmptyState
 import compose.project.tutorapp.ui.navigation.AppPage
@@ -17,12 +20,14 @@ import compose.project.tutorapp.ui.navigation.tutorTab
 import compose.project.tutorapp.ui.screens.*
 import compose.project.tutorapp.ui.screens.honor.*
 import compose.project.tutorapp.ui.theme.TutorAppTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun App() {
     val state = remember { AppContainer.createAppState() }
+    val scope = rememberCoroutineScope()
     TutorAppTheme(darkTheme = state.themeDark) {
-        var screen by remember { mutableStateOf(if (state.role == null) AppScreen.WELCOME else homeScreen(state.role)) }
+        var screen by remember { mutableStateOf(if (state.role == null) AppScreen.LOGIN else homeScreen(state.role)) }
         var selectedTutor by remember { mutableStateOf<Tutor?>(null) }
         var activeRequestId by remember { mutableStateOf("") }
         var errorMessage by remember { mutableStateOf("") }
@@ -42,6 +47,34 @@ fun App() {
         }
 
         when (screen) {
+            AppScreen.LOGIN -> LoginScreen(
+                errorMessage = errorMessage,
+                onGoogleSignInClick = {
+                    scope.launch {
+                        try {
+                            val authLauncher = GoogleAuthLauncher()
+                            val result = authLauncher.signIn()
+                            result.onSuccess { user ->
+                                val email = user.email ?: throw IllegalArgumentException("Email not found from Google account.")
+                                AuthValidator.validateStudentEmail(email)
+                                state.signInWithGoogleEmail(email)
+                                if (state.role == null) {
+                                    state.start(UserRole.STUDENT, email.substringBefore("@").replace(".", " "))
+                                }
+                                navigate(homeScreen(state.role))
+                            }.onFailure { e ->
+                                errorMessage = e.message ?: "Google Sign-In failed."
+                            }
+                        } catch (e: Exception) {
+                            errorMessage = e.message ?: "Google Sign-In failed."
+                        }
+                    }
+                },
+                onContinueAsGuest = { _ ->
+                    navigate(AppScreen.WELCOME)
+                }
+            )
+
             AppScreen.WELCOME -> WelcomeScreen(
                 initialNickname = state.name,
                 errorMessage = errorMessage,
@@ -131,7 +164,7 @@ fun App() {
                     onNickname = { handleError { state.updateNickname(it) } },
                     onSignOut = {
                         state.signOut()
-                        navigate(AppScreen.WELCOME)
+                        navigate(AppScreen.LOGIN)
                     }
                 )
             }
@@ -198,7 +231,7 @@ fun App() {
                     },
                     onSignOut = {
                         state.signOut()
-                        navigate(AppScreen.WELCOME)
+                        navigate(AppScreen.LOGIN)
                     }
                 )
             }

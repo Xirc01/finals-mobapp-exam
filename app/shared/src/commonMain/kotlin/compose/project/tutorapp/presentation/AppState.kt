@@ -19,6 +19,7 @@ import compose.project.tutorapp.domain.usecase.GetTutorsUseCase
 import compose.project.tutorapp.domain.usecase.RespondToRequestUseCase
 import compose.project.tutorapp.domain.usecase.SubmitRequestUseCase
 import compose.project.tutorapp.domain.usecase.UpdateTutorProfileUseCase
+import compose.project.tutorapp.domain.validation.AuthValidator
 
 enum class TutorSort {
     NAME,
@@ -63,6 +64,20 @@ class AppState(
         private set
     var acceptingRequests by mutableStateOf(storage.get(KEY_ACCEPTING) != "false")
         private set
+    var userEmail by mutableStateOf(storage.get(KEY_EMAIL).orEmpty())
+        private set
+
+    fun signInWithGoogleEmail(email: String) {
+        AuthValidator.validateStudentEmail(email)
+        val cleanedEmail = email.trim().lowercase()
+        this.userEmail = cleanedEmail
+        storage.put(KEY_EMAIL, cleanedEmail)
+        if (this.name.isBlank()) {
+            val defaultNickname = cleanedEmail.substringBefore("@").replace(".", " ")
+            this.name = defaultNickname
+            storage.put(KEY_NAME, defaultNickname)
+        }
+    }
 
     fun start(role: UserRole, name: String) {
         val cleanedName = name.trim()
@@ -75,7 +90,9 @@ class AppState(
 
     fun signOut() {
         role = null
+        userEmail = ""
         storage.remove(KEY_ROLE)
+        storage.remove(KEY_EMAIL)
     }
 
     fun updateNickname(nickname: String) {
@@ -192,6 +209,7 @@ class AppState(
         const val SELF_TUTOR_ID = "self"
         const val KEY_ROLE = "user.role"
         const val KEY_NAME = "user.nickname"
+        const val KEY_EMAIL = "user.email"
         const val KEY_THEME = "settings.theme"
         const val KEY_SORT = "settings.sort"
         const val KEY_BIO = "profile.bio"

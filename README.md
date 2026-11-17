@@ -21,9 +21,9 @@ sync. The app does not collect student numbers or passwords.
 
 ## Build and test
 
-- Android: `.\gradlew.bat :app:androidApp:assembleDebug`
-- Shared/Desktop tests: `.\gradlew.bat :app:shared:jvmTest`
-- Desktop: `.\gradlew.bat :app:desktopApp:run`
+- Android: `.\gradlew.bat :androidApp:assembleDebug`
+- Shared/Desktop tests: `.\gradlew.bat :shared:jvmTest`
+- Desktop: `.\gradlew.bat :desktopApp:run`
 - iOS: open `app/iosApp` in Xcode on macOS.
 
 Shared Compose code is in `app/shared/src/commonMain`. Local preferences use

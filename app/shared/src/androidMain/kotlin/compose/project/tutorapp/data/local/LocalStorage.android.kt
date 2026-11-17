@@ -3,10 +3,17 @@ package compose.project.tutorapp.data.local
 import android.content.Context
 import android.content.SharedPreferences
 
+private var appContext: Context? = null
 private lateinit var preferences: SharedPreferences
 
 fun initializeAppStorage(context: Context) {
+    appContext = context.applicationContext
     preferences = context.applicationContext.getSharedPreferences("peer_tutor", Context.MODE_PRIVATE)
+}
+
+fun getAppContext(): Context {
+    check(appContext != null) { "App context not initialized." }
+    return appContext!!
 }
 
 actual object LocalStorage : AppStorage {

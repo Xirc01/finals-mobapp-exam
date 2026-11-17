@@ -31,8 +31,14 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-include(":app:androidApp")
-include(":app:desktopApp")
-include(":app:shared")
+include(":androidApp")
+project(":androidApp").projectDir = file("app/androidApp")
+
+include(":desktopApp")
+project(":desktopApp").projectDir = file("app/desktopApp")
+
+include(":shared")
+project(":shared").projectDir = file("app/shared")
+
 include(":core")
 include(":server")

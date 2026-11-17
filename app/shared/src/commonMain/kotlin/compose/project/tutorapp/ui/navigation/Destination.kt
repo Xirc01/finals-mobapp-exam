@@ -14,6 +14,7 @@ import compose.project.tutorapp.domain.model.UserRole
 import compose.project.tutorapp.ui.components.EmptyState
 
 enum class AppScreen {
+    LOGIN,
     WELCOME,
     TUTORS,
     TUTOR_PROFILE,
