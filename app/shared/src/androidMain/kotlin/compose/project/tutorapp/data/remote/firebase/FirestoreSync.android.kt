@@ -17,7 +17,7 @@ actual object FirestoreSync {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val docId = email.trim().lowercase().replace(".", "_")
-                val url = URL("$BASE_URL/users/$docId?key=$API_KEY")
+                val url = URL("$BASE_URL/users?documentId=$docId&key=$API_KEY")
                 val jsonBody = """
                     {
                       "fields": {
@@ -38,7 +38,7 @@ actual object FirestoreSync {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val docId = request.id
-                val url = URL("$BASE_URL/requests/$docId?key=$API_KEY")
+                val url = URL("$BASE_URL/requests?documentId=$docId&key=$API_KEY")
                 val jsonBody = """
                     {
                       "fields": {
@@ -64,14 +64,14 @@ actual object FirestoreSync {
 
     private fun sendHttpRequest(url: URL, jsonBody: String) {
         val conn = url.openConnection() as HttpURLConnection
-        conn.requestMethod = "PATCH"
+        conn.requestMethod = "POST"
         conn.setRequestProperty("Content-Type", "application/json")
         conn.doOutput = true
         conn.outputStream.use { os ->
             os.write(jsonBody.toByteArray(Charsets.UTF_8))
         }
         val responseCode = conn.responseCode
-        println("FIRESTORE_SYNC_HTTP: PATCH ${url.path} -> Response $responseCode")
+        println("FIRESTORE_SYNC_HTTP: POST ${url.path} -> Response $responseCode")
         conn.disconnect()
     }
 }
