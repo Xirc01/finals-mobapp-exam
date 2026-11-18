@@ -16,6 +16,7 @@ class AndroidGoogleAuth(private val context: Context) {
         return try {
             val googleIdOption = GetGoogleIdOption.Builder()
                 .setServerClientId(webClientId)
+                .setFilterByAuthorizedAccounts(false)
                 .setAutoSelectEnabled(false)
                 .build()
 

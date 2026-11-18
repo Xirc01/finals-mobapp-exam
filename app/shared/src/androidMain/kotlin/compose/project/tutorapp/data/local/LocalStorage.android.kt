@@ -1,20 +1,21 @@
 package compose.project.tutorapp.data.local
 
+import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
+import java.lang.ref.WeakReference
 
-private var appContext: Context? = null
+private var activityReference: WeakReference<Activity>? = null
 private lateinit var preferences: SharedPreferences
 
 fun initializeAppStorage(context: Context) {
-    appContext = context.applicationContext
+    (context as? Activity)?.let { activityReference = WeakReference(it) }
     preferences = context.applicationContext.getSharedPreferences("peer_tutor", Context.MODE_PRIVATE)
 }
 
-fun getAppContext(): Context {
-    check(appContext != null) { "App context not initialized." }
-    return appContext!!
-}
+fun getAppActivity(): Activity =
+    activityReference?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
+        ?: error("The app activity is not available for Google sign-in.")
 
 actual object LocalStorage : AppStorage {
     private fun storage(): SharedPreferences {

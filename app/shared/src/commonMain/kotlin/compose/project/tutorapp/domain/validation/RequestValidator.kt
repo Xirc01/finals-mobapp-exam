@@ -8,7 +8,9 @@ object RequestValidator {
         acceptingRequests: Boolean,
         subject: String,
         topic: String,
-        details: String
+        details: String,
+        date: String,
+        time: String
     ) {
         require(tutor.id != "self" || acceptingRequests) {
             "This tutor is not accepting new requests."
@@ -17,6 +19,8 @@ object RequestValidator {
         require(topic.isNotBlank()) { "Add a topic for your request." }
         require(topic.length <= 120) { "Keep the topic to 120 characters or fewer." }
         require(details.length <= 300) { "Keep the message to 300 characters or fewer." }
+        require(date.isNotBlank()) { "Select a date." }
+        require(time.isNotBlank()) { "Select a time." }
     }
 
     fun validateTutorProfile(subjects: List<String>) {

@@ -39,6 +39,7 @@ fun RequestHelpScreen(
     var time by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showTimeMenu by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState()
 
     PageContent {
@@ -52,7 +53,29 @@ fun RequestHelpScreen(
             ) {
                 Text(if (date.isBlank()) "Select date" else date)
             }
-            AppField("Time", time, { time = it }, Modifier.weight(1f), singleLine = true)
+            Box(modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = { showTimeMenu = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                ) {
+                    Text(if (time.isBlank()) "Select time" else time)
+                }
+                DropdownMenu(
+                    expanded = showTimeMenu,
+                    onDismissRequest = { showTimeMenu = false },
+                    modifier = Modifier.heightIn(max = 320.dp)
+                ) {
+                    timeOptions.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            onClick = {
+                                time = option
+                                showTimeMenu = false
+                            }
+                        )
+                    }
+                }
+            }
         }
         AppField("Message (optional)", details, { details = it }, minLines = 4, maxLength = 300)
         Text(
@@ -109,3 +132,13 @@ private fun formatSelectedDate(selectedDateMillis: Long): String {
 private const val MILLIS_PER_DAY = 86_400_000L
 private const val DAYS_TO_UNIX_EPOCH = 719_468L
 private const val DAYS_PER_ERA = 146_097L
+
+private val timeOptions = buildList {
+    for (minutes in 8 * 60 until 21 * 60 step 30) {
+        val hour24 = minutes / 60
+        val minute = minutes % 60
+        val period = if (hour24 >= 12) "PM" else "AM"
+        val hour12 = hour24 % 12
+        add("${if (hour12 == 0) 12 else hour12}:${minute.toString().padStart(2, '0')} $period")
+    }
+}

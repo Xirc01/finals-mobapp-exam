@@ -15,7 +15,10 @@ import compose.project.tutorapp.ui.components.EmptyState
 
 enum class AppScreen {
     LOGIN,
-    WELCOME,
+    ROLE_SELECTION,
+    PROFILE_SETUP,
+    TUTOR_APPLICATION,
+    ADMIN_REVIEW,
     TUTORS,
     TUTOR_PROFILE,
     REQUEST_HELP,

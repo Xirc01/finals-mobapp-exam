@@ -19,14 +19,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import compose.project.tutorapp.domain.model.UserRole
 import compose.project.tutorapp.ui.components.ErrorText
 
 @Composable
 fun LoginScreen(
     errorMessage: String = "",
     onGoogleSignInClick: () -> Unit = {},
-    onContinueAsGuest: (UserRole) -> Unit = {}
+    onContinueAsGuest: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -172,21 +171,11 @@ fun LoginScreen(
             Spacer(Modifier.height(10.dp))
 
             OutlinedButton(
-                onClick = { onContinueAsGuest(UserRole.STUDENT) },
+                onClick = onContinueAsGuest,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(24.dp)
             ) {
-                Text("I'm looking for a tutor")
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            OutlinedButton(
-                onClick = { onContinueAsGuest(UserRole.TUTOR) },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(24.dp)
-            ) {
-                Text("I'm a peer tutor")
+                Text("Continue as guest")
             }
 
             Spacer(Modifier.height(36.dp))

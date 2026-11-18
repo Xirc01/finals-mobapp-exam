@@ -17,7 +17,7 @@ class SubmitRequestUseCase(private val repository: RequestRepository) {
         date: String,
         time: String
     ): TutorRequest {
-        RequestValidator.validateSubmission(tutor, acceptingRequests, subject, topic, details)
+        RequestValidator.validateSubmission(tutor, acceptingRequests, subject, topic, details, date, time)
         val request = TutorRequest(
             id = repository.nextRequestId(),
             studentName = studentName,

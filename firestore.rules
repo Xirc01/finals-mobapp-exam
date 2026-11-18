@@ -1,0 +1,120 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.role in ['STUDENT', 'TUTOR']
+        && request.resource.data.applicationStatus != 'APPROVED';
+      allow update: if signedIn()
+        && ((request.auth.uid == uid
+              && request.resource.data.uid == uid
+              && request.resource.data.role == resource.data.role
+              && request.resource.data.applicationStatus == resource.data.applicationStatus
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'nickname',
+                'program',
+                'yearLevel',
+                'tutorBio',
+                'tutorSubjects',
+                'tutorAvailability',
+                'tutorMode'
+              ])
+            )
+            || (request.auth.uid == uid
+              && request.resource.data.uid == uid
+              && request.resource.data.role == resource.data.role
+              && resource.data.applicationStatus == 'REJECTED'
+              && request.resource.data.applicationStatus == 'PENDING'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'nickname',
+                'program',
+                'yearLevel',
+                'tutorBio',
+                'tutorSubjects',
+                'tutorAvailability',
+                'tutorMode',
+                'applicationStatus'
+              ])
+            )
+            || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /tutorApplications/{uid} {
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.enrollmentFilePath.matches('applications/' + uid + '/.*')
+        && request.resource.data.academicRecordFilePath.matches('applications/' + uid + '/.*');
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow update: if isAdmin()
+        || (signedIn()
+            && request.auth.uid == uid
+            && resource.data.status == 'REJECTED'
+            && request.resource.data.status == 'PENDING'
+            && request.resource.data.uid == uid
+            && request.resource.data.enrollmentFilePath.matches('applications/' + uid + '/.*')
+            && request.resource.data.academicRecordFilePath.matches('applications/' + uid + '/.*'));
+      allow delete: if isAdmin();
+    }
+
+    match /tutors/{uid} {
+      allow read: if signedIn() && resource.data.approved == true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn()
+            && request.auth.uid == uid
+            && resource.data.approved == true
+            && request.resource.data.approved == true
+            && request.resource.data.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'name',
+              'bio',
+              'subjects',
+              'availability',
+              'mode'
+            ]));
+    }
+
+    match /requests/{requestId} {
+      allow create: if signedIn()
+        && request.resource.data.studentUid == request.auth.uid
+        && request.resource.data.status == 'OPEN'
+        && exists(/databases/$(database)/documents/tutors/$(request.resource.data.tutorUid))
+        && get(/databases/$(database)/documents/tutors/$(request.resource.data.tutorUid)).data.approved == true;
+      allow read: if signedIn()
+        && (isAdmin()
+            || resource.data.studentUid == request.auth.uid
+            || resource.data.tutorUid == request.auth.uid);
+      allow update: if isAdmin()
+        || (signedIn()
+            && resource.data.tutorUid == request.auth.uid
+            && ((resource.data.status == 'OPEN'
+                  && request.resource.data.status in ['ACCEPTED', 'DECLINED'])
+                || (resource.data.status == 'ACCEPTED'
+                  && request.resource.data.status == 'COMPLETED'))
+            && request.resource.data.studentUid == resource.data.studentUid
+            && request.resource.data.tutorUid == resource.data.tutorUid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'declineReason'])
+        )
+        || (signedIn()
+            && resource.data.studentUid == request.auth.uid
+            && resource.data.status in ['OPEN', 'ACCEPTED']
+            && request.resource.data.status == 'CANCELLED'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+      allow delete: if isAdmin();
+    }
+  }
+}

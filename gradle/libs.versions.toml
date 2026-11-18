@@ -46,6 +46,8 @@ ktor-serverNetty = { module = "io.ktor:ktor-server-netty-jvm", version.ref = "kt
 ktor-serverTestHost = { module = "io.ktor:ktor-server-test-host-jvm", version.ref = "ktor" }
 firebase-auth = { module = "dev.gitlive:firebase-auth", version.ref = "firebase-kotlin" }
 firebase-firestore = { module = "dev.gitlive:firebase-firestore", version.ref = "firebase-kotlin" }
+firebase-storage = { module = "dev.gitlive:firebase-storage", version.ref = "firebase-kotlin" }
+filekit-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version = "0.17.1" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
