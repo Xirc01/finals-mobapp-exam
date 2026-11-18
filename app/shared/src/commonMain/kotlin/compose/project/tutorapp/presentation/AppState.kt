@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import compose.project.tutorapp.data.local.AppStorage
 import compose.project.tutorapp.data.local.RecordCodec
+import compose.project.tutorapp.data.remote.firebase.FirestoreSync
 import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.Tutor
 import compose.project.tutorapp.domain.model.TutorRequest
@@ -67,21 +68,48 @@ class AppState(
     var userEmail by mutableStateOf(storage.get(KEY_EMAIL).orEmpty())
         private set
 
-    fun signInWithGoogleEmail(email: String) {
+    fun signInWithGoogleEmail(email: String, displayName: String? = null) {
         AuthValidator.validateStudentEmail(email)
         val cleanedEmail = email.trim().lowercase()
         this.userEmail = cleanedEmail
         storage.put(KEY_EMAIL, cleanedEmail)
-        if (this.name.isBlank()) {
-            val defaultNickname = cleanedEmail.substringBefore("@").replace(".", " ")
-            this.name = defaultNickname
-            storage.put(KEY_NAME, defaultNickname)
+        
+        val handle = cleanedEmail.substringBefore("@").replace(".", " ").trim()
+        val formattedHandle = if (handle.all { it.isDigit() }) {
+            "Student $handle"
+        } else {
+            handle.split(" ").joinToString(" ") { part ->
+                part.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+            }
+        }
+
+        val googleName = displayName?.trim()?.ifBlank { null } ?: formattedHandle
+        this.name = googleName
+        storage.put(KEY_NAME, googleName)
+
+        // Auto-restore saved role for this user account if previously selected
+        val savedRole = storage.get("user.role.$cleanedEmail")
+            ?.let { runCatching { UserRole.valueOf(it) }.getOrNull() }
+        if (savedRole != null) {
+            this.role = savedRole
+            storage.put(KEY_ROLE, savedRole.name)
+        }
+
+        FirestoreSync.syncUser(cleanedEmail, googleName, this.role?.name)
+    }
+
+    fun selectRole(role: UserRole) {
+        this.role = role
+        storage.put(KEY_ROLE, role.name)
+        if (this.userEmail.isNotBlank()) {
+            storage.put("user.role.${this.userEmail}", role.name)
+            FirestoreSync.syncUser(this.userEmail, this.name, role.name)
         }
     }
 
     fun start(role: UserRole, name: String) {
-        val cleanedName = name.trim()
-        require(cleanedName.isNotEmpty()) { "Enter a nickname to continue." }
+        val cleanedName = name.trim().ifBlank { this.name }
+        require(cleanedName.isNotEmpty()) { "A valid user name is required to continue." }
         this.role = role
         this.name = cleanedName
         storage.put(KEY_ROLE, role.name)

@@ -57,11 +57,12 @@ fun App() {
                             result.onSuccess { user ->
                                 val email = user.email ?: throw IllegalArgumentException("Email not found from Google account.")
                                 AuthValidator.validateStudentEmail(email)
-                                state.signInWithGoogleEmail(email)
+                                state.signInWithGoogleEmail(email, user.displayName)
                                 if (state.role == null) {
-                                    state.start(UserRole.STUDENT, email.substringBefore("@").replace(".", " "))
+                                    navigate(AppScreen.WELCOME)
+                                } else {
+                                    navigate(homeScreen(state.role))
                                 }
-                                navigate(homeScreen(state.role))
                             }.onFailure { e ->
                                 errorMessage = e.message ?: "Google Sign-In failed."
                             }
@@ -76,11 +77,12 @@ fun App() {
             )
 
             AppScreen.WELCOME -> WelcomeScreen(
-                initialNickname = state.name,
+                googleName = state.name,
+                googleEmail = state.userEmail,
                 errorMessage = errorMessage,
-                onStart = { role, nickname ->
+                onSelectRole = { role ->
                     handleError {
-                        state.start(role, nickname)
+                        state.selectRole(role)
                         navigate(homeScreen(role))
                     }
                 }
