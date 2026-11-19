@@ -1,6 +1,6 @@
 package compose.project.tutorapp.data.remote.firebase
 
-import android.content.Context
+import android.app.Activity
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -11,11 +11,12 @@ import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.GoogleAuthProvider
 import dev.gitlive.firebase.auth.auth
 
-class AndroidGoogleAuth(private val context: Context) {
+class AndroidGoogleAuth(private val activity: Activity) {
     suspend fun signInWithGoogle(webClientId: String): Result<AuthUser> {
         return try {
             val googleIdOption = GetGoogleIdOption.Builder()
                 .setServerClientId(webClientId)
+                .setFilterByAuthorizedAccounts(false)
                 .setAutoSelectEnabled(false)
                 .build()
 
@@ -23,8 +24,8 @@ class AndroidGoogleAuth(private val context: Context) {
                 .addCredentialOption(googleIdOption)
                 .build()
 
-            val credentialManager = CredentialManager.create(context)
-            val result = credentialManager.getCredential(context, request)
+            val credentialManager = CredentialManager.create(activity)
+            val result = credentialManager.getCredential(activity, request)
             val credential = result.credential
 
             if (credential is CustomCredential &&
