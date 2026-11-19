@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import compose.project.tutorapp.data.local.initializeAppStorage
+import compose.project.tutorapp.data.local.setCurrentActivity
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,6 +18,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             App()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        setCurrentActivity(this)
+    }
+
+    override fun onPause() {
+        setCurrentActivity(null)
+        super.onPause()
     }
 }
 

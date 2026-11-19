@@ -1,9 +1,11 @@
 package compose.project.tutorapp.data.local
 
+import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 
 private var appContext: Context? = null
+private var currentActivity: Activity? = null
 private lateinit var preferences: SharedPreferences
 
 fun initializeAppStorage(context: Context) {
@@ -15,6 +17,13 @@ fun getAppContext(): Context {
     check(appContext != null) { "App context not initialized." }
     return appContext!!
 }
+
+fun setCurrentActivity(activity: Activity?) {
+    currentActivity = activity
+}
+
+fun getCurrentActivity(): Activity =
+    checkNotNull(currentActivity) { "No active screen is available for Google Sign-In." }
 
 actual object LocalStorage : AppStorage {
     private fun storage(): SharedPreferences {
