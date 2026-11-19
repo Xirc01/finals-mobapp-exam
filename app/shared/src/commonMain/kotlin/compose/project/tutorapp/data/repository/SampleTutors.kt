@@ -19,18 +19,18 @@ internal val sampleTutors = listOf(
         "tutor-3", "Avery Patel", "Northview High",
         listOf("Chemistry", "Biology"), "5.0",
         "Patient science tutor who loves turning big topics into small steps.",
-        "Weekends", "Both"
+        "Weekends, 9 AM–5 PM", "Both"
     ),
     Tutor(
         "tutor-4", "Sam Brooks", "Northview High",
         listOf("Mathematics", "Computer Science"), "4.9",
         "From algebra to your first program, I'm happy to help you build confidence.",
-        "Mon, Wed, Fri", "Online"
+        "Mon, Wed, Fri, 9 AM–5 PM", "Online"
     ),
     Tutor(
         "tutor-5", "Noah Williams", "Northview High",
         listOf("Spanish", "English"), "4.7",
         "Practice conversation and grammar in a relaxed, no-pressure session.",
-        "Flexible schedule", "Both"
+        "Flexible schedule, 9 AM–5 PM", "Both"
     )
 )

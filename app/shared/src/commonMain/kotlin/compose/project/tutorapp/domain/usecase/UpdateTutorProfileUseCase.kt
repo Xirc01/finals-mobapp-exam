@@ -13,8 +13,8 @@ class UpdateTutorProfileUseCase(private val repository: TutorRepository) {
         mode: String
     ) {
         val cleanSubjects = subjects.map(String::trim).filter(String::isNotEmpty).distinct()
-        RequestValidator.validateTutorProfile(cleanSubjects)
         val cleanAvailability = availability.trim().ifBlank { "Message me to find a time" }
+        RequestValidator.validateTutorProfile(cleanSubjects, cleanAvailability)
         val tutor = Tutor(
             id = SELF_TUTOR_ID,
             name = name,

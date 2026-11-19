@@ -85,6 +85,10 @@ fun RequestDetailScreen(
                 style = MaterialTheme.typography.bodyMedium
             )
             if (state.role == UserRole.TUTOR) {
+                Button(
+                    onClick = { onStatus(RequestStatus.COMPLETED, "") },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Mark complete") }
                 OutlinedButton(
                     onClick = { onStatus(RequestStatus.CANCELLED, "") },
                     modifier = Modifier.fillMaxWidth()

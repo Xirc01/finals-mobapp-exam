@@ -1,10 +1,6 @@
 package compose.project.tutorapp.ui.screens.honor
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,15 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import compose.project.tutorapp.domain.model.RequestStatus
-import compose.project.tutorapp.domain.model.Tutor
-import compose.project.tutorapp.domain.model.TutorRequest
-import compose.project.tutorapp.domain.model.UserRole
 import compose.project.tutorapp.presentation.AppState
-import compose.project.tutorapp.presentation.TutorSort
 import compose.project.tutorapp.ui.components.*
 
 @Composable
@@ -34,7 +22,6 @@ fun TutorProfileEditScreen(
 ) {
     var bio by remember { mutableStateOf(state.tutorBio) }
     var subjects by remember { mutableStateOf(state.tutorSubjects.joinToString(", ")) }
-    var availability by remember { mutableStateOf(state.tutorAvailability) }
     var mode by remember { mutableStateOf(state.tutorMode) }
 
     PageContent {
@@ -49,8 +36,6 @@ fun TutorProfileEditScreen(
         AppField("Short bio (optional)", bio, { bio = it }, minLines = 3, maxLength = 300)
         SectionTitle("Subjects")
         AppField("Subjects, separated by commas", subjects, { subjects = it }, minLines = 2)
-        SectionTitle("Availability")
-        AppField("Days and times", availability, { availability = it }, singleLine = true)
         SectionTitle("Mode")
         ChoiceRow(listOf("Online", "On campus", "Both"), mode) { mode = it }
         Row(
@@ -65,7 +50,7 @@ fun TutorProfileEditScreen(
         if (errorMessage.isNotBlank()) ErrorText(errorMessage)
         Button(
             onClick = {
-                onSave(bio, subjects.split(',').map(String::trim).filter(String::isNotEmpty), availability, mode)
+                onSave(bio, subjects.split(',').map(String::trim).filter(String::isNotEmpty), state.tutorAvailability, mode)
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Save changes") }

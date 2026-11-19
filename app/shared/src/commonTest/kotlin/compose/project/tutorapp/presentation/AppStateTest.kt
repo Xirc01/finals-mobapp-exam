@@ -11,6 +11,17 @@ import kotlin.test.assertTrue
 
 class AppStateTest {
     @Test
+    fun guestStudentRoleAndNameArePersisted() {
+        val storage = MemoryStorage()
+        val state = AppContainer.createAppState(storage)
+        state.start(UserRole.STUDENT, "Guest")
+
+        val restoredState = AppContainer.createAppState(storage)
+        assertEquals(UserRole.STUDENT, restoredState.role)
+        assertEquals("Guest", restoredState.name)
+    }
+
+    @Test
     fun signOutReturnsBothRolesToWelcomeWithoutDeletingLocalData() {
         UserRole.values().forEach { role ->
             val storage = MemoryStorage()

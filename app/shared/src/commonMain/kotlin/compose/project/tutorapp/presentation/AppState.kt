@@ -13,7 +13,6 @@ import compose.project.tutorapp.domain.model.UserRole
 import compose.project.tutorapp.domain.repository.RequestRepository
 import compose.project.tutorapp.domain.repository.TutorRepository
 import compose.project.tutorapp.domain.usecase.CancelRequestUseCase
-import compose.project.tutorapp.domain.usecase.GetMyRequestsUseCase
 import compose.project.tutorapp.domain.usecase.GetSessionsUseCase
 import compose.project.tutorapp.domain.usecase.GetTutorUseCase
 import compose.project.tutorapp.domain.usecase.GetTutorsUseCase
@@ -34,7 +33,6 @@ class AppState(
 ) {
     private val getTutors = GetTutorsUseCase(tutorRepository)
     private val getTutor = GetTutorUseCase(tutorRepository)
-    private val getMyRequests = GetMyRequestsUseCase(requestRepository)
     private val getSessions = GetSessionsUseCase(requestRepository)
     private val submitRequestUseCase = SubmitRequestUseCase(requestRepository)
     private val respondToRequest = RespondToRequestUseCase(requestRepository)
@@ -209,9 +207,14 @@ class AppState(
         requests = requestRepository.getRequests()
     }
 
+    fun updateRequestsFromRemote(remoteRequests: List<TutorRequest>) {
+        val remoteById = remoteRequests.associateBy { it.id }
+        requests = requests.filterNot { it.id in remoteById } + remoteRequests
+    }
+
     fun hasTimeConflict(request: TutorRequest): Boolean = respondToRequest.hasTimeConflict(request)
 
-    fun myRequests(): List<TutorRequest> = getMyRequests(name)
+    fun myRequests(): List<TutorRequest> = requests.filter { it.studentName == name }
 
     fun sessions(): List<TutorRequest> = getSessions(name, role)
 

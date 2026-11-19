@@ -1,12 +1,16 @@
 package compose.project.tutorapp
 
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import compose.project.tutorapp.data.remote.firebase.FirestoreSync
 import compose.project.tutorapp.data.remote.firebase.GoogleAuthLauncher
+import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.Tutor
 import compose.project.tutorapp.domain.model.UserRole
 import compose.project.tutorapp.domain.validation.AuthValidator
@@ -20,6 +24,7 @@ import compose.project.tutorapp.ui.navigation.tutorTab
 import compose.project.tutorapp.ui.screens.*
 import compose.project.tutorapp.ui.screens.honor.*
 import compose.project.tutorapp.ui.theme.TutorAppTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -31,6 +36,8 @@ fun App() {
         var selectedTutor by remember { mutableStateOf<Tutor?>(null) }
         var activeRequestId by remember { mutableStateOf("") }
         var errorMessage by remember { mutableStateOf("") }
+        var confirmationTitle by remember { mutableStateOf("") }
+        var confirmationMessage by remember { mutableStateOf<String?>(null) }
 
         fun navigate(next: AppScreen) {
             errorMessage = ""
@@ -43,6 +50,46 @@ fun App() {
                 errorMessage = ""
             } catch (error: IllegalArgumentException) {
                 errorMessage = error.message ?: "Please check your information."
+            }
+        }
+
+        LaunchedEffect(state.role, state.name, state.userEmail) {
+            if (state.role != UserRole.STUDENT || state.name.isBlank() || state.userEmail.isBlank()) {
+                return@LaunchedEffect
+            }
+
+            var previousStatuses: Map<String, RequestStatus>? = null
+            try {
+                FirestoreSync.observeStudentRequests(state.name).collect { remoteRequests ->
+                    val oldStatuses = previousStatuses
+                    if (oldStatuses != null) {
+                        val localStatuses = state.requests.associate { it.id to it.status }
+                        val changedRequests = remoteRequests.filter { request ->
+                            oldStatuses[request.id]?.let { oldStatus ->
+                                oldStatus != request.status && localStatuses[request.id] != request.status
+                            } == true
+                        }
+                        if (changedRequests.isNotEmpty()) {
+                            confirmationTitle = "Request updates"
+                            confirmationMessage = changedRequests.joinToString("\n") { request ->
+                                when (request.status) {
+                                    RequestStatus.ACCEPTED -> "${request.tutorName} accepted your request."
+                                    RequestStatus.DECLINED -> "${request.tutorName} declined your request."
+                                    RequestStatus.COMPLETED -> "${request.tutorName} marked your session complete."
+                                    RequestStatus.CANCELLED -> "${request.tutorName} cancelled your request or session."
+                                    RequestStatus.OPEN -> ""
+                                }
+                            }
+                        }
+                    }
+                    previousStatuses = remoteRequests.associate { it.id to it.status }
+                    state.updateRequestsFromRemote(remoteRequests)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                confirmationTitle = "Request updates unavailable"
+                confirmationMessage = error.message ?: "Unable to receive live request updates."
             }
         }
 
@@ -71,8 +118,9 @@ fun App() {
                         }
                     }
                 },
-                onContinueAsGuest = { _ ->
-                    navigate(AppScreen.WELCOME)
+                onContinueAsGuest = {
+                    state.start(UserRole.STUDENT, "Guest")
+                    navigate(homeScreen(UserRole.STUDENT))
                 }
             )
 
@@ -135,6 +183,8 @@ fun App() {
                                 handleError {
                                     activeRequestId = state.submitRequest(tutor, subject, topic, details, date, time)
                                     navigate(AppScreen.MY_REQUESTS)
+                                    confirmationTitle = "Request sent"
+                                    confirmationMessage = "Your request has been sent to ${tutor.name}."
                                 }
                             }
                         )
@@ -148,10 +198,24 @@ fun App() {
                 tabs = listOf("Tutors", "Requests", "Settings"),
                 onTab = { tab -> navigate(studentTab(tab)) }
             ) {
-                MyRequestsScreen(state, onRequest = { request ->
-                    activeRequestId = request.id
-                    navigate(AppScreen.REQUEST_DETAIL)
-                })
+                MyRequestsScreen(
+                    state = state,
+                    onRequest = { request ->
+                        activeRequestId = request.id
+                        navigate(AppScreen.REQUEST_DETAIL)
+                    },
+                    onCancelRequest = { request ->
+                        handleError {
+                            state.updateRequestStatus(request.id, RequestStatus.CANCELLED)
+                            if (state.requests.firstOrNull { it.id == request.id }?.status ==
+                                RequestStatus.CANCELLED
+                            ) {
+                                confirmationTitle = "Cancellation confirmed"
+                                confirmationMessage = "Your request to ${request.tutorName} has been cancelled."
+                            }
+                        }
+                    }
+                )
             }
 
             AppScreen.SETTINGS -> AppPage(
@@ -199,6 +263,38 @@ fun App() {
                             onStatus = { status, reason ->
                                 handleError {
                                     state.updateRequestStatus(request.id, status, reason)
+                                    if (status == RequestStatus.CANCELLED &&
+                                        state.requests.firstOrNull { it.id == request.id }?.status ==
+                                        RequestStatus.CANCELLED
+                                    ) {
+                                        confirmationTitle = "Cancellation confirmed"
+                                        confirmationMessage = if (state.role == UserRole.TUTOR) {
+                                            "The session has been cancelled."
+                                        } else {
+                                            "Your request has been cancelled."
+                                        }
+                                    }
+                                    if (status == RequestStatus.COMPLETED &&
+                                        state.requests.firstOrNull { it.id == request.id }?.status ==
+                                        RequestStatus.COMPLETED
+                                    ) {
+                                        confirmationTitle = "Request completed"
+                                        confirmationMessage = "The session has been marked complete."
+                                    }
+                                    if (status == RequestStatus.ACCEPTED &&
+                                        state.requests.firstOrNull { it.id == request.id }?.status ==
+                                        RequestStatus.ACCEPTED
+                                    ) {
+                                        confirmationTitle = "Request accepted"
+                                        confirmationMessage = "You accepted this tutoring request."
+                                    }
+                                    if (status == RequestStatus.DECLINED &&
+                                        state.requests.firstOrNull { it.id == request.id }?.status ==
+                                        RequestStatus.DECLINED
+                                    ) {
+                                        confirmationTitle = "Request declined"
+                                        confirmationMessage = "You declined this tutoring request."
+                                    }
                                     if (state.role == UserRole.TUTOR) navigate(AppScreen.HELP_REQUESTS)
                                 }
                             }
@@ -229,7 +325,11 @@ fun App() {
                     state = state,
                     errorMessage = errorMessage,
                     onSave = { bio, subjects, availability, mode ->
-                        handleError { state.updateTutorProfile(bio, subjects, availability, mode) }
+                        handleError {
+                            state.updateTutorProfile(bio, subjects, availability, mode)
+                            confirmationTitle = "Profile updated"
+                            confirmationMessage = "Your tutor profile changes have been saved."
+                        }
                     },
                     onSignOut = {
                         state.signOut()
@@ -248,6 +348,20 @@ fun App() {
                     }
                 }
             }
+
+        }
+
+        confirmationMessage?.let { message ->
+            AlertDialog(
+                onDismissRequest = { confirmationMessage = null },
+                title = { androidx.compose.material3.Text(confirmationTitle) },
+                text = { androidx.compose.material3.Text(message) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = { confirmationMessage = null }) {
+                        androidx.compose.material3.Text("OK")
+                    }
+                }
+            )
         }
     }
 }
