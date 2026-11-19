@@ -33,6 +33,7 @@ fun studentTab(tab: String): AppScreen = when (tab) {
 fun tutorTab(tab: String): AppScreen = when (tab) {
     "Sessions" -> AppScreen.SESSIONS
     "Profile" -> AppScreen.TUTOR_PROFILE_EDIT
+    "Settings" -> AppScreen.SETTINGS
     else -> AppScreen.HELP_REQUESTS
 }
 

@@ -221,8 +221,8 @@ fun App() {
             AppScreen.SETTINGS -> AppPage(
                 title = "Settings",
                 selectedTab = "Settings",
-                tabs = listOf("Tutors", "Requests", "Settings"),
-                onTab = { tab -> navigate(studentTab(tab)) }
+                tabs = if (state.role == UserRole.TUTOR) listOf("Requests", "Sessions", "Profile", "Settings") else listOf("Tutors", "Requests", "Settings"),
+                onTab = { tab -> navigate(if (state.role == UserRole.TUTOR) tutorTab(tab) else studentTab(tab)) }
             ) {
                 SettingsScreen(
                     state = state,
@@ -238,7 +238,7 @@ fun App() {
             AppScreen.HELP_REQUESTS -> AppPage(
                 title = "Help requests",
                 selectedTab = "Requests",
-                tabs = listOf("Requests", "Sessions", "Profile"),
+                tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
                 onTab = { tab -> navigate(tutorTab(tab)) }
             ) {
                 HelpRequestsScreen(state) { request ->
@@ -306,7 +306,7 @@ fun App() {
             AppScreen.SESSIONS -> AppPage(
                 title = "Sessions",
                 selectedTab = "Sessions",
-                tabs = listOf("Requests", "Sessions", "Profile"),
+                tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
                 onTab = { tab -> navigate(tutorTab(tab)) }
             ) {
                 SessionsScreen(state) { request ->
@@ -318,7 +318,7 @@ fun App() {
             AppScreen.TUTOR_PROFILE_EDIT -> AppPage(
                 title = "My tutor profile",
                 selectedTab = "Profile",
-                tabs = listOf("Requests", "Sessions", "Profile"),
+                tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
                 onTab = { tab -> navigate(tutorTab(tab)) }
             ) {
                 TutorProfileEditScreen(
