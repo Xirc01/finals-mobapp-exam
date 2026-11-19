@@ -1,15 +1,24 @@
 package compose.project.tutorapp.data.local
 
+import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
+import java.lang.ref.WeakReference
 
 private var appContext: Context? = null
+private var currentActivityRef: WeakReference<Activity>? = null
 private lateinit var preferences: SharedPreferences
 
 fun initializeAppStorage(context: Context) {
     appContext = context.applicationContext
     preferences = context.applicationContext.getSharedPreferences("peer_tutor", Context.MODE_PRIVATE)
 }
+
+fun setCurrentActivity(activity: Activity) {
+    currentActivityRef = WeakReference(activity)
+}
+
+fun getCurrentActivity(): Activity? = currentActivityRef?.get()
 
 fun getAppContext(): Context {
     check(appContext != null) { "App context not initialized." }

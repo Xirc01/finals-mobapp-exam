@@ -48,9 +48,13 @@ class AndroidGoogleAuth(private val context: Context) {
                 Result.failure(Exception("Invalid credential type received."))
             }
         } catch (e: Exception) {
-            // If sign-in fails or is cancelled, ensure sign out
             try { Firebase.auth.signOut() } catch (_: Exception) {}
-            Result.failure(e)
+            val friendlyError = if (e.message?.contains("No credentials", ignoreCase = true) == true) {
+                Exception("No Google account found on this device. Please sign into a Google account in Android Settings (Settings -> Passwords & accounts).")
+            } else {
+                e
+            }
+            Result.failure(friendlyError)
         }
     }
 }

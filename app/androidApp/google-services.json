@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "798758410530-qlkd419joaam3qbc2tsaij3h93dv3ltq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "compose.project.tutorapp",
+            "certificate_hash": "2eadcac2056f3a58b08892a3ab5457d810d23592"
+          }
+        },
+        {
           "client_id": "798758410530-upeho7etak6dshcta06fato09d513u8t.apps.googleusercontent.com",
           "client_type": 3
         }
