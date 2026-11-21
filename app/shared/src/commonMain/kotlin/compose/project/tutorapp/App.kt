@@ -1,6 +1,8 @@
 package compose.project.tutorapp
 
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import compose.project.tutorapp.ui.screens.*
 import compose.project.tutorapp.ui.screens.honor.*
 import compose.project.tutorapp.ui.theme.TutorAppTheme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -32,10 +35,11 @@ fun App() {
     val state = remember { AppContainer.createAppState() }
     val scope = rememberCoroutineScope()
     TutorAppTheme(darkTheme = state.themeDark) {
-        var screen by remember { mutableStateOf(if (state.role == null) AppScreen.LOGIN else homeScreen(state.role)) }
+        var screen by remember { mutableStateOf<AppScreen>(if (state.role == null) AppScreen.Login else homeScreen(state.role)) }
         var selectedTutor by remember { mutableStateOf<Tutor?>(null) }
         var activeRequestId by remember { mutableStateOf("") }
         var errorMessage by remember { mutableStateOf("") }
+        var isLoggingIn by remember { mutableStateOf(false) }
         var confirmationTitle by remember { mutableStateOf("") }
         var confirmationMessage by remember { mutableStateOf<String?>(null) }
 
@@ -50,6 +54,23 @@ fun App() {
                 errorMessage = ""
             } catch (error: IllegalArgumentException) {
                 errorMessage = error.message ?: "Please check your information."
+            }
+        }
+
+        LaunchedEffect(state.userEmail) {
+            while (state.userEmail.isNotBlank()) {
+                if (screen != AppScreen.Login && screen != AppScreen.Welcome) {
+                    val exists = FirestoreSync.checkUserExists(state.userEmail)
+                    if (!exists) {
+                        state.signOut()
+                        errorMessage = "Account was deleted from database. Please register again to log in."
+                        navigate(AppScreen.Login)
+                        break
+                    } else {
+                        state.refreshRemoteTutors()
+                    }
+                }
+                delay(3000)
             }
         }
 
@@ -94,9 +115,11 @@ fun App() {
         }
 
         when (screen) {
-            AppScreen.LOGIN -> LoginScreen(
+            is AppScreen.Login -> LoginScreen(
                 errorMessage = errorMessage,
+                isLoading = isLoggingIn,
                 onGoogleSignInClick = {
+                    isLoggingIn = true
                     scope.launch {
                         try {
                             val authLauncher = GoogleAuthLauncher()
@@ -104,16 +127,22 @@ fun App() {
                             result.onSuccess { user ->
                                 val email = user.email ?: throw IllegalArgumentException("Email not found from Google account.")
                                 AuthValidator.validateStudentEmail(email)
+                                val existsInFirestore = FirestoreSync.checkUserExists(email)
                                 state.signInWithGoogleEmail(email, user.displayName)
-                                if (state.role == null) {
-                                    navigate(AppScreen.WELCOME)
+                                isLoggingIn = false
+                                if (!existsInFirestore) {
+                                    navigate(AppScreen.Welcome)
+                                } else if (state.role == null) {
+                                    navigate(AppScreen.Welcome)
                                 } else {
                                     navigate(homeScreen(state.role))
                                 }
                             }.onFailure { e ->
+                                isLoggingIn = false
                                 errorMessage = e.message ?: "Google Sign-In failed."
                             }
                         } catch (e: Exception) {
+                            isLoggingIn = false
                             errorMessage = e.message ?: "Google Sign-In failed."
                         }
                     }
@@ -124,7 +153,7 @@ fun App() {
                 }
             )
 
-            AppScreen.WELCOME -> WelcomeScreen(
+            is AppScreen.Welcome -> WelcomeScreen(
                 googleName = state.name,
                 googleEmail = state.userEmail,
                 errorMessage = errorMessage,
@@ -136,7 +165,7 @@ fun App() {
                 }
             )
 
-            AppScreen.TUTORS -> AppPage(
+            is AppScreen.Tutors -> AppPage(
                 title = "Find tutors",
                 selectedTab = "Tutors",
                 tabs = listOf("Tutors", "Requests", "Settings"),
@@ -147,11 +176,11 @@ fun App() {
                     state.tutorSort
                 ) { selected ->
                     selectedTutor = state.tutor(selected.id)
-                    navigate(AppScreen.TUTOR_PROFILE)
+                    navigate(AppScreen.TutorProfile)
                 }
             }
 
-            AppScreen.TUTOR_PROFILE -> {
+            is AppScreen.TutorProfile -> {
                 val tutor = selectedTutor
                 if (tutor == null) {
                     AppPage(
@@ -160,29 +189,29 @@ fun App() {
                         EmptyState("Tutor not found", "Go back and choose a tutor from the list.")
                     }
                 } else {
-                    AppPage("Tutor profile", back = { navigate(AppScreen.TUTORS) }) {
+                    AppPage("Tutor profile", back = { navigate(AppScreen.Tutors) }) {
                         TutorProfileScreen(tutor, canRequest = tutor.id != "self" || state.acceptingRequests) {
-                            navigate(AppScreen.REQUEST_HELP)
+                            navigate(AppScreen.RequestHelp)
                         }
                     }
                 }
             }
 
-            AppScreen.REQUEST_HELP -> {
+            is AppScreen.RequestHelp -> {
                 val tutor = selectedTutor
                 if (tutor == null) {
-                    AppPage("Request help", back = { navigate(AppScreen.TUTORS) }) {
+                    AppPage("Request help", back = { navigate(AppScreen.Tutors) }) {
                         EmptyState("Tutor not found", "Go back and choose a tutor from the list.")
                     }
                 } else {
-                    AppPage("Request help", back = { navigate(AppScreen.TUTOR_PROFILE) }) {
+                    AppPage("Request help", back = { navigate(AppScreen.TutorProfile) }) {
                         RequestHelpScreen(
                             tutor = tutor,
                             errorMessage = errorMessage,
                             onSubmit = { subject, topic, details, date, time ->
                                 handleError {
                                     activeRequestId = state.submitRequest(tutor, subject, topic, details, date, time)
-                                    navigate(AppScreen.MY_REQUESTS)
+                                    navigate(AppScreen.MyRequests)
                                     confirmationTitle = "Request sent"
                                     confirmationMessage = "Your request has been sent to ${tutor.name}."
                                 }
@@ -192,7 +221,7 @@ fun App() {
                 }
             }
 
-            AppScreen.MY_REQUESTS -> AppPage(
+            is AppScreen.MyRequests -> AppPage(
                 title = "My requests",
                 selectedTab = "Requests",
                 tabs = listOf("Tutors", "Requests", "Settings"),
@@ -202,7 +231,7 @@ fun App() {
                     state = state,
                     onRequest = { request ->
                         activeRequestId = request.id
-                        navigate(AppScreen.REQUEST_DETAIL)
+                        navigate(AppScreen.RequestDetail)
                     },
                     onCancelRequest = { request ->
                         handleError {
@@ -218,7 +247,7 @@ fun App() {
                 )
             }
 
-            AppScreen.SETTINGS -> AppPage(
+            is AppScreen.Settings -> AppPage(
                 title = "Settings",
                 selectedTab = "Settings",
                 tabs = if (state.role == UserRole.TUTOR) listOf("Requests", "Sessions", "Profile", "Settings") else listOf("Tutors", "Requests", "Settings"),
@@ -230,12 +259,12 @@ fun App() {
                     onNickname = { handleError { state.updateNickname(it) } },
                     onSignOut = {
                         state.signOut()
-                        navigate(AppScreen.LOGIN)
+                        navigate(AppScreen.Login)
                     }
                 )
             }
 
-            AppScreen.HELP_REQUESTS -> AppPage(
+            is AppScreen.HelpRequests -> AppPage(
                 title = "Help requests",
                 selectedTab = "Requests",
                 tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
@@ -243,13 +272,13 @@ fun App() {
             ) {
                 HelpRequestsScreen(state) { request ->
                     activeRequestId = request.id
-                    navigate(AppScreen.REQUEST_DETAIL)
+                    navigate(AppScreen.RequestDetail)
                 }
             }
 
-            AppScreen.REQUEST_DETAIL -> {
+            is AppScreen.RequestDetail -> {
                 val request = state.requests.firstOrNull { it.id == activeRequestId }
-                val backScreen = if (state.role == UserRole.TUTOR) AppScreen.HELP_REQUESTS else AppScreen.MY_REQUESTS
+                val backScreen = if (state.role == UserRole.TUTOR) AppScreen.HelpRequests else AppScreen.MyRequests
                 if (request == null) {
                     AppPage("Request", back = { navigate(backScreen) }) {
                         EmptyState("Request not found", "It may have been removed.")
@@ -295,7 +324,7 @@ fun App() {
                                         confirmationTitle = "Request declined"
                                         confirmationMessage = "You declined this tutoring request."
                                     }
-                                    if (state.role == UserRole.TUTOR) navigate(AppScreen.HELP_REQUESTS)
+                                    if (state.role == UserRole.TUTOR) navigate(AppScreen.HelpRequests)
                                 }
                             }
                         )
@@ -303,7 +332,7 @@ fun App() {
                 }
             }
 
-            AppScreen.SESSIONS -> AppPage(
+            is AppScreen.Sessions -> AppPage(
                 title = "Sessions",
                 selectedTab = "Sessions",
                 tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
@@ -311,11 +340,11 @@ fun App() {
             ) {
                 SessionsScreen(state) { request ->
                     activeRequestId = request.id
-                    navigate(AppScreen.SESSION_NOTES)
+                    navigate(AppScreen.SessionNotes)
                 }
             }
 
-            AppScreen.TUTOR_PROFILE_EDIT -> AppPage(
+            is AppScreen.TutorProfileEdit -> AppPage(
                 title = "My tutor profile",
                 selectedTab = "Profile",
                 tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
@@ -333,14 +362,14 @@ fun App() {
                     },
                     onSignOut = {
                         state.signOut()
-                        navigate(AppScreen.LOGIN)
+                        navigate(AppScreen.Login)
                     }
                 )
             }
 
-            AppScreen.SESSION_NOTES -> {
+            is AppScreen.SessionNotes -> {
                 val request = state.requests.firstOrNull { it.id == activeRequestId }
-                AppPage("Session", back = { navigate(AppScreen.SESSIONS) }) {
+                AppPage("Session", back = { navigate(AppScreen.Sessions) }) {
                     if (request != null) {
                         SessionNotesScreen(state, request)
                     } else {
@@ -348,17 +377,16 @@ fun App() {
                     }
                 }
             }
-
         }
 
         confirmationMessage?.let { message ->
             AlertDialog(
                 onDismissRequest = { confirmationMessage = null },
-                title = { androidx.compose.material3.Text(confirmationTitle) },
-                text = { androidx.compose.material3.Text(message) },
+                title = { Text(confirmationTitle) },
+                text = { Text(message) },
                 confirmButton = {
-                    androidx.compose.material3.TextButton(onClick = { confirmationMessage = null }) {
-                        androidx.compose.material3.Text("OK")
+                    TextButton(onClick = { confirmationMessage = null }) {
+                        Text("OK")
                     }
                 }
             )

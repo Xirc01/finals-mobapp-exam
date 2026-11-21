@@ -3,18 +3,19 @@ package compose.project.tutorapp.ui.navigation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -22,19 +23,19 @@ import androidx.compose.ui.unit.sp
 import compose.project.tutorapp.domain.model.UserRole
 
 fun homeScreen(role: UserRole?): AppScreen =
-    if (role == UserRole.TUTOR) AppScreen.HELP_REQUESTS else AppScreen.TUTORS
+    if (role == UserRole.TUTOR) AppScreen.HelpRequests else AppScreen.Tutors
 
 fun studentTab(tab: String): AppScreen = when (tab) {
-    "Requests" -> AppScreen.MY_REQUESTS
-    "Settings" -> AppScreen.SETTINGS
-    else -> AppScreen.TUTORS
+    "Requests" -> AppScreen.MyRequests
+    "Settings" -> AppScreen.Settings
+    else -> AppScreen.Tutors
 }
 
 fun tutorTab(tab: String): AppScreen = when (tab) {
-    "Sessions" -> AppScreen.SESSIONS
-    "Profile" -> AppScreen.TUTOR_PROFILE_EDIT
-    "Settings" -> AppScreen.SETTINGS
-    else -> AppScreen.HELP_REQUESTS
+    "Sessions" -> AppScreen.Sessions
+    "Profile" -> AppScreen.TutorProfileEdit
+    "Settings" -> AppScreen.Settings
+    else -> AppScreen.HelpRequests
 }
 
 @Composable
@@ -53,7 +54,7 @@ fun AppPage(
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 if (back != null) {
                     TextButton(onClick = back, contentPadding = PaddingValues(0.dp)) {

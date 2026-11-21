@@ -105,6 +105,15 @@ class AppState(
         }
     }
 
+    suspend fun verifyUserRegistrationInFirestore(): Boolean {
+        if (userEmail.isBlank()) return false
+        val exists = FirestoreSync.checkUserExists(userEmail)
+        if (!exists) {
+            signOut()
+        }
+        return exists
+    }
+
     fun start(role: UserRole, name: String) {
         val cleanedName = name.trim().ifBlank { this.name }
         require(cleanedName.isNotEmpty()) { "A valid user name is required to continue." }
@@ -159,6 +168,22 @@ class AppState(
         storage.put(KEY_AVAILABILITY, tutorAvailability)
         storage.put(KEY_MODE, mode)
         tutors = getTutors()
+        if (userEmail.isNotBlank()) {
+            FirestoreSync.syncTutorProfile(userEmail, name, tutorBio, cleanSubjects, tutorAvailability, tutorMode)
+        }
+    }
+
+    suspend fun refreshRemoteTutors() {
+        try {
+            val remoteTutors = FirestoreSync.fetchRegisteredTutors()
+            val localTutors = getTutors()
+            val seeders = localTutors.filter { it.id.startsWith("tutor-") }
+            if (remoteTutors.isNotEmpty()) {
+                tutors = seeders + remoteTutors
+            } else {
+                tutors = seeders
+            }
+        } catch (_: Exception) {}
     }
 
     fun updateAcceptingRequests(accepting: Boolean) {
@@ -214,7 +239,9 @@ class AppState(
 
     fun hasTimeConflict(request: TutorRequest): Boolean = respondToRequest.hasTimeConflict(request)
 
-    fun myRequests(): List<TutorRequest> = requests.filter { it.studentName == name }
+    fun myRequests(): List<TutorRequest> = requests.filter { 
+        it.studentName.equals(name, ignoreCase = true) || it.studentName.equals(userEmail, ignoreCase = true)
+    }
 
     fun sessions(): List<TutorRequest> = getSessions(name, role)
 
