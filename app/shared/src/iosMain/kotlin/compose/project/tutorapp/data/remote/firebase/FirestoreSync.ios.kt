@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
 actual object FirestoreSync {
-    actual fun syncUser(email: String, name: String, role: String?) {}
+    actual fun syncUser(email: String, name: String, role: String) {}
     actual fun syncTutorProfile(email: String, name: String, bio: String, subjects: List<String>, availability: String, mode: String) {}
     actual fun syncRequest(request: TutorRequest) {}
     actual fun observeStudentRequests(studentName: String): Flow<List<TutorRequest>> = emptyFlow()

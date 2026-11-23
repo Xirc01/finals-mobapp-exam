@@ -6,6 +6,7 @@ import compose.project.tutorapp.data.remote.firebase.FirestoreSync
 import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.TutorRequest
 import compose.project.tutorapp.domain.repository.RequestRepository
+import kotlin.random.Random
 
 class RequestRepositoryImpl(private val storage: AppStorage) : RequestRepository {
     override fun getRequests(): List<TutorRequest> =
@@ -58,15 +59,15 @@ class RequestRepositoryImpl(private val storage: AppStorage) : RequestRepository
     }
 
     override fun nextRequestId(): String {
-        val nextId = storage.get(KEY_NEXT_ID)?.toIntOrNull() ?: 1
-        storage.put(KEY_NEXT_ID, (nextId + 1).toString())
-        return "request-$nextId"
+        val uniquePart = Random.nextBytes(16).joinToString("") { byte ->
+            (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+        return "request-$uniquePart"
     }
 
     private companion object {
         const val KEY_REQUESTS = "requests"
         const val KEY_REQUEST_IDS = "request.ids"
-        const val KEY_NEXT_ID = "request.nextId"
         const val REQUEST_FIELD_COUNT = 10
     }
 }

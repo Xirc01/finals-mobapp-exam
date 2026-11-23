@@ -71,6 +71,8 @@ class AppState(
         val cleanedEmail = email.trim().lowercase()
         this.userEmail = cleanedEmail
         storage.put(KEY_EMAIL, cleanedEmail)
+        role = null
+        storage.remove(KEY_ROLE)
         
         val handle = cleanedEmail.substringBefore("@").replace(".", " ").trim()
         val formattedHandle = if (handle.all { it.isDigit() }) {
@@ -93,7 +95,7 @@ class AppState(
             storage.put(KEY_ROLE, savedRole.name)
         }
 
-        FirestoreSync.syncUser(cleanedEmail, googleName, this.role?.name)
+        role?.let { FirestoreSync.syncUser(cleanedEmail, googleName, it.name) }
     }
 
     fun selectRole(role: UserRole) {
@@ -189,9 +191,7 @@ class AppState(
     suspend fun refreshRemoteRequests() {
         try {
             val remoteRequests = FirestoreSync.fetchRequestsFromFirestore()
-            if (remoteRequests.isNotEmpty()) {
-                updateRequestsFromRemote(remoteRequests)
-            }
+            updateRequestsFromRemote(remoteRequests)
         } catch (_: Exception) {}
     }
 
@@ -247,8 +247,19 @@ class AppState(
     }
 
     fun updateRequestsFromRemote(remoteRequests: List<TutorRequest>) {
-        val remoteById = remoteRequests.associateBy { it.id }
-        requests = requests.filterNot { it.id in remoteById } + remoteRequests
+        val relevantRequests = remoteRequests.filter { request ->
+            when (role) {
+                UserRole.STUDENT ->
+                    request.studentName.equals(name, ignoreCase = true) ||
+                        request.studentName.equals(userEmail, ignoreCase = true)
+                UserRole.TUTOR ->
+                    request.tutorName.equals(name, ignoreCase = true) ||
+                        request.tutorId.equals(userEmail.trim().lowercase().replace(".", "_"), ignoreCase = true)
+                null -> false
+            }
+        }
+        val remoteById = relevantRequests.associateBy { it.id }
+        requests = requests.filterNot { it.id in remoteById } + relevantRequests
     }
 
     fun hasTimeConflict(request: TutorRequest): Boolean = respondToRequest.hasTimeConflict(request)

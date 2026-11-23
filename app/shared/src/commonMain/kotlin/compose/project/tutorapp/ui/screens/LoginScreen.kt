@@ -26,6 +26,7 @@ fun LoginScreen(
     errorMessage: String = "",
     isLoading: Boolean = false,
     onGoogleSignInClick: () -> Unit = {},
+    onCancelGoogleSignIn: () -> Unit = {},
     onContinueAsGuest: () -> Unit = {}
 ) {
     Box(
@@ -91,6 +92,16 @@ fun LoginScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
+
+                Spacer(Modifier.height(24.dp))
+
+                OutlinedButton(
+                    onClick = onCancelGoogleSignIn,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Text("Back")
+                }
             }
         } else {
             Column(

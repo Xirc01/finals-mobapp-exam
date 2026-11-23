@@ -35,19 +35,27 @@ actual object FirestoreSync {
         }
     }
 
-    actual fun syncUser(email: String, name: String, role: String?) {
+    actual fun syncUser(email: String, name: String, role: String) {
         if (email.isBlank()) return
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val docId = email.trim().lowercase().replace(".", "_")
-                val url = URI.create("$BASE_URL/users?documentId=$docId&key=$API_KEY").toURL()
+                val url = URI.create("$BASE_URL:commit?key=$API_KEY").toURL()
                 val jsonBody = """
                     {
-                      "fields": {
-                        "email": { "stringValue": "$email" },
-                        "displayName": { "stringValue": "$name" },
-                        "role": { "stringValue": "${role ?: "STUDENT"}" }
-                      }
+                      "writes": [{
+                        "update": {
+                          "name": "projects/$PROJECT_ID/databases/(default)/documents/users/$docId",
+                          "fields": {
+                            "email": { "stringValue": "${email.jsonEscaped()}" },
+                            "displayName": { "stringValue": "${name.jsonEscaped()}" },
+                            "role": { "stringValue": "${role.jsonEscaped()}" }
+                          }
+                        },
+                        "updateMask": {
+                          "fieldPaths": ["email", "displayName", "role"]
+                        }
+                      }]
                     }
                 """.trimIndent()
                 sendHttpRequest(url, jsonBody)
@@ -91,7 +99,8 @@ actual object FirestoreSync {
     }
 
     actual suspend fun fetchRegisteredTutors(): List<Tutor> = withContext(Dispatchers.IO) {
-        val resultTutors = mutableListOf<Tutor>()
+        val registeredTutors = mutableListOf<Tutor>()
+        val tutorProfiles = mutableListOf<Tutor>()
         try {
             val usersUrl = URI.create("$BASE_URL/users?key=$API_KEY").toURL()
             val connUsers = usersUrl.openConnection() as HttpURLConnection
@@ -99,7 +108,7 @@ actual object FirestoreSync {
             if (connUsers.responseCode == 200) {
                 val json = connUsers.inputStream.bufferedReader().use { it.readText() }
                 connUsers.disconnect()
-                resultTutors.addAll(parseUsersFromResponse(json))
+                registeredTutors.addAll(parseUsersFromResponse(json))
             } else {
                 connUsers.disconnect()
             }
@@ -110,12 +119,15 @@ actual object FirestoreSync {
             if (connTutors.responseCode == 200) {
                 val json = connTutors.inputStream.bufferedReader().use { it.readText() }
                 connTutors.disconnect()
-                resultTutors.addAll(parseTutorsFromResponse(json))
+                tutorProfiles.addAll(parseTutorsFromResponse(json))
             } else {
                 connTutors.disconnect()
             }
         } catch (_: Exception) {}
-        resultTutors.distinctBy { it.name.lowercase() }
+        val profilesById = tutorProfiles.associateBy { it.id.lowercase() }
+        registeredTutors
+            .map { tutor -> profilesById[tutor.id.lowercase()] ?: tutor }
+            .distinctBy { it.id.lowercase() }
     }
 
     actual suspend fun fetchRequestsFromFirestore(): List<TutorRequest> = withContext(Dispatchers.IO) {

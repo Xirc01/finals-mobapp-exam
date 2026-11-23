@@ -6,10 +6,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Job
 import compose.project.tutorapp.data.remote.firebase.FirestoreSync
 import compose.project.tutorapp.data.remote.firebase.GoogleAuthLauncher
 import compose.project.tutorapp.domain.model.RequestStatus
@@ -20,6 +22,7 @@ import compose.project.tutorapp.di.AppContainer
 import compose.project.tutorapp.ui.components.EmptyState
 import compose.project.tutorapp.ui.navigation.AppPage
 import compose.project.tutorapp.ui.navigation.AppScreen
+import compose.project.tutorapp.ui.navigation.SystemBackHandler
 import compose.project.tutorapp.ui.navigation.homeScreen
 import compose.project.tutorapp.ui.navigation.studentTab
 import compose.project.tutorapp.ui.navigation.tutorTab
@@ -36,17 +39,53 @@ fun App() {
     val scope = rememberCoroutineScope()
     TutorAppTheme(darkTheme = state.themeDark) {
         var screen by remember { mutableStateOf<AppScreen>(if (state.role == null) AppScreen.Login else homeScreen(state.role)) }
+        val backStack = remember { mutableStateListOf<AppScreen>() }
         var selectedTutor by remember { mutableStateOf<Tutor?>(null) }
         var activeRequestId by remember { mutableStateOf("") }
         var errorMessage by remember { mutableStateOf("") }
         var isLoggingIn by remember { mutableStateOf(false) }
+        var loginJob by remember { mutableStateOf<Job?>(null) }
+        var loginAttemptId by remember { mutableStateOf(0) }
         var confirmationTitle by remember { mutableStateOf("") }
         var confirmationMessage by remember { mutableStateOf<String?>(null) }
 
-        fun navigate(next: AppScreen) {
+        fun navigate(next: AppScreen, addToBackStack: Boolean = true) {
+            if (next != screen && addToBackStack) {
+                backStack.add(screen)
+            }
             errorMessage = ""
             screen = next
         }
+
+        fun navigateBack() {
+            errorMessage = ""
+            when {
+                screen == AppScreen.Login && isLoggingIn -> {
+                    loginAttemptId++
+                    loginJob?.cancel()
+                    loginJob = null
+                    isLoggingIn = false
+                }
+                backStack.isNotEmpty() -> screen = backStack.removeAt(backStack.lastIndex)
+                screen == AppScreen.Welcome -> screen = AppScreen.Login
+                screen != AppScreen.Login -> screen = homeScreen(state.role)
+            }
+        }
+
+        fun navigateBackTo(target: AppScreen) {
+            val targetIndex = backStack.indexOfLast { it == target }
+            if (targetIndex >= 0) {
+                while (backStack.lastIndex >= targetIndex) {
+                    backStack.removeAt(backStack.lastIndex)
+                }
+            } else {
+                backStack.clear()
+            }
+            errorMessage = ""
+            screen = target
+        }
+
+        SystemBackHandler(onBack = ::navigateBack)
 
         fun handleError(action: () -> Unit) {
             try {
@@ -63,8 +102,9 @@ fun App() {
                     val exists = FirestoreSync.checkUserExists(state.userEmail)
                     if (!exists) {
                         state.signOut()
+                        backStack.clear()
                         errorMessage = "Account was deleted from database. Please register again to log in."
-                        navigate(AppScreen.Login)
+                        navigate(AppScreen.Login, addToBackStack = false)
                         break
                     } else {
                         state.refreshRemoteTutors()
@@ -120,37 +160,51 @@ fun App() {
                 errorMessage = errorMessage,
                 isLoading = isLoggingIn,
                 onGoogleSignInClick = {
+                    loginJob?.cancel()
+                    val attemptId = ++loginAttemptId
                     isLoggingIn = true
-                    scope.launch {
+                    loginJob = scope.launch {
                         try {
                             val authLauncher = GoogleAuthLauncher()
                             val result = authLauncher.signIn()
-                            result.onSuccess { user ->
-                                val email = user.email ?: throw IllegalArgumentException("Email not found from Google account.")
-                                AuthValidator.validateStudentEmail(email)
-                                val existsInFirestore = FirestoreSync.checkUserExists(email)
-                                state.signInWithGoogleEmail(email, user.displayName)
-                                isLoggingIn = false
-                                if (!existsInFirestore) {
-                                    navigate(AppScreen.Welcome)
-                                } else if (state.role == null) {
-                                    navigate(AppScreen.Welcome)
-                                } else {
-                                    navigate(homeScreen(state.role))
-                                }
-                            }.onFailure { e ->
-                                isLoggingIn = false
+                            if (attemptId != loginAttemptId) return@launch
+                            val user = result.getOrThrow()
+                            val email = user.email
+                                ?: throw IllegalArgumentException("Email not found from Google account.")
+                            AuthValidator.validateStudentEmail(email)
+                            val existsInFirestore = FirestoreSync.checkUserExists(email)
+                            if (attemptId != loginAttemptId) return@launch
+                            state.signInWithGoogleEmail(email, user.displayName)
+                            if (!existsInFirestore || state.role == null) {
+                                navigate(AppScreen.Welcome)
+                            } else {
+                                backStack.clear()
+                                navigate(homeScreen(state.role), addToBackStack = false)
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            if (attemptId == loginAttemptId) {
                                 errorMessage = e.message ?: "Google Sign-In failed."
                             }
-                        } catch (e: Exception) {
-                            isLoggingIn = false
-                            errorMessage = e.message ?: "Google Sign-In failed."
+                        } finally {
+                            if (attemptId == loginAttemptId) {
+                                isLoggingIn = false
+                                loginJob = null
+                            }
                         }
                     }
                 },
+                onCancelGoogleSignIn = {
+                    loginAttemptId++
+                    loginJob?.cancel()
+                    loginJob = null
+                    isLoggingIn = false
+                },
                 onContinueAsGuest = {
                     state.start(UserRole.STUDENT, "Guest")
-                    navigate(homeScreen(UserRole.STUDENT))
+                    backStack.clear()
+                    navigate(homeScreen(UserRole.STUDENT), addToBackStack = false)
                 }
             )
 
@@ -161,7 +215,8 @@ fun App() {
                 onSelectRole = { role ->
                     handleError {
                         state.selectRole(role)
-                        navigate(homeScreen(role))
+                        backStack.clear()
+                        navigate(homeScreen(role), addToBackStack = false)
                     }
                 }
             )
@@ -190,7 +245,7 @@ fun App() {
                         EmptyState("Tutor not found", "Go back and choose a tutor from the list.")
                     }
                 } else {
-                    AppPage("Tutor profile", back = { navigate(AppScreen.Tutors) }) {
+                    AppPage("Tutor profile", back = { navigateBackTo(AppScreen.Tutors) }) {
                         TutorProfileScreen(tutor, canRequest = tutor.id != "self" || state.acceptingRequests) {
                             navigate(AppScreen.RequestHelp)
                         }
@@ -260,7 +315,8 @@ fun App() {
                     onNickname = { handleError { state.updateNickname(it) } },
                     onSignOut = {
                         state.signOut()
-                        navigate(AppScreen.Login)
+                        backStack.clear()
+                        navigate(AppScreen.Login, addToBackStack = false)
                     }
                 )
             }
@@ -281,11 +337,11 @@ fun App() {
                 val request = state.requests.firstOrNull { it.id == activeRequestId }
                 val backScreen = if (state.role == UserRole.TUTOR) AppScreen.HelpRequests else AppScreen.MyRequests
                 if (request == null) {
-                    AppPage("Request", back = { navigate(backScreen) }) {
+                    AppPage("Request", back = { navigateBackTo(backScreen) }) {
                         EmptyState("Request not found", "It may have been removed.")
                     }
                 } else {
-                    AppPage("Request", back = { navigate(backScreen) }) {
+                    AppPage("Request", back = { navigateBackTo(backScreen) }) {
                         RequestDetailScreen(
                             state = state,
                             request = request,
@@ -363,14 +419,15 @@ fun App() {
                     },
                     onSignOut = {
                         state.signOut()
-                        navigate(AppScreen.Login)
+                        backStack.clear()
+                        navigate(AppScreen.Login, addToBackStack = false)
                     }
                 )
             }
 
             is AppScreen.SessionNotes -> {
                 val request = state.requests.firstOrNull { it.id == activeRequestId }
-                AppPage("Session", back = { navigate(AppScreen.Sessions) }) {
+                AppPage("Session", back = { navigateBackTo(AppScreen.Sessions) }) {
                     if (request != null) {
                         SessionNotesScreen(state, request)
                     } else {

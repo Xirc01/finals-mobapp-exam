@@ -1,8 +1,10 @@
 package compose.project.tutorapp.presentation
 
 import compose.project.tutorapp.data.local.AppStorage
+import compose.project.tutorapp.data.local.RecordCodec
 import compose.project.tutorapp.di.AppContainer
 import compose.project.tutorapp.domain.model.RequestStatus
+import compose.project.tutorapp.domain.model.TutorRequest
 import compose.project.tutorapp.domain.model.UserRole
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,6 +60,48 @@ class AppStateTest {
             state.requests,
             AppContainer.createAppState(storage).requests
         )
+    }
+
+    @Test
+    fun remoteRequestFromAnotherStudentCannotReplaceLocalRequestWithSameId() {
+        val storage = MemoryStorage()
+        val localRequest = TutorRequest(
+            id = "request-1",
+            studentName = "Alex",
+            tutorId = "tutor-1",
+            tutorName = "Maya",
+            subject = "Math",
+            topic = "Algebra",
+            details = "",
+            preferredTime = "Tomorrow",
+            status = RequestStatus.OPEN
+        )
+        storage.put("request.ids", RecordCodec.encode(listOf(localRequest.id)))
+        storage.put(
+            "requests.${localRequest.id}",
+            RecordCodec.encode(
+                listOf(
+                    localRequest.id,
+                    localRequest.studentName,
+                    localRequest.tutorId,
+                    localRequest.tutorName,
+                    localRequest.subject,
+                    localRequest.topic,
+                    localRequest.details,
+                    localRequest.preferredTime,
+                    localRequest.status.name,
+                    localRequest.declineReason
+                )
+            )
+        )
+        val state = AppContainer.createAppState(storage)
+        state.start(UserRole.STUDENT, "Alex")
+
+        state.updateRequestsFromRemote(
+            listOf(localRequest.copy(studentName = "Another Student", topic = "Geometry"))
+        )
+
+        assertEquals(localRequest, state.requests.single())
     }
 
     private class MemoryStorage : AppStorage {
