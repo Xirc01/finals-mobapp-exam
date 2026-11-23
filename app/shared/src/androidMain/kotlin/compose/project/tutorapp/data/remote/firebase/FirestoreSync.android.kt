@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 
 actual object FirestoreSync {
@@ -23,7 +24,7 @@ actual object FirestoreSync {
         if (email.isBlank()) return@withContext false
         try {
             val docId = email.trim().lowercase().replace(".", "_")
-            val url = URL("$BASE_URL/users/$docId?key=$API_KEY")
+            val url = URI.create("$BASE_URL/users/$docId?key=$API_KEY").toURL()
             val conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "GET"
             val responseCode = conn.responseCode
@@ -39,7 +40,7 @@ actual object FirestoreSync {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val docId = email.trim().lowercase().replace(".", "_")
-                val url = URL("$BASE_URL/users?documentId=$docId&key=$API_KEY")
+                val url = URI.create("$BASE_URL/users?documentId=$docId&key=$API_KEY").toURL()
                 val jsonBody = """
                     {
                       "fields": {
@@ -68,7 +69,7 @@ actual object FirestoreSync {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val docId = email.trim().lowercase().replace(".", "_")
-                val url = URL("$BASE_URL/tutors?documentId=$docId&key=$API_KEY")
+                val url = URI.create("$BASE_URL/tutors?documentId=$docId&key=$API_KEY").toURL()
                 val jsonBody = """
                     {
                       "fields": {
@@ -90,21 +91,33 @@ actual object FirestoreSync {
     }
 
     actual suspend fun fetchRegisteredTutors(): List<Tutor> = withContext(Dispatchers.IO) {
+        val resultTutors = mutableListOf<Tutor>()
         try {
-            val url = URL("$BASE_URL/tutors?key=$API_KEY")
-            val conn = url.openConnection() as HttpURLConnection
-            conn.requestMethod = "GET"
-            if (conn.responseCode == 200) {
-                val responseText = conn.inputStream.bufferedReader().use { it.readText() }
-                conn.disconnect()
-                parseTutorsFromResponse(responseText)
+            // Fetch users with role == TUTOR
+            val usersUrl = URI.create("$BASE_URL/users?key=$API_KEY").toURL()
+            val connUsers = usersUrl.openConnection() as HttpURLConnection
+            connUsers.requestMethod = "GET"
+            if (connUsers.responseCode == 200) {
+                val json = connUsers.inputStream.bufferedReader().use { it.readText() }
+                connUsers.disconnect()
+                resultTutors.addAll(parseUsersFromResponse(json))
             } else {
-                conn.disconnect()
-                emptyList()
+                connUsers.disconnect()
             }
-        } catch (e: Exception) {
-            emptyList()
-        }
+
+            // Fetch from tutors collection
+            val tutorsUrl = URI.create("$BASE_URL/tutors?key=$API_KEY").toURL()
+            val connTutors = tutorsUrl.openConnection() as HttpURLConnection
+            connTutors.requestMethod = "GET"
+            if (connTutors.responseCode == 200) {
+                val json = connTutors.inputStream.bufferedReader().use { it.readText() }
+                connTutors.disconnect()
+                resultTutors.addAll(parseTutorsFromResponse(json))
+            } else {
+                connTutors.disconnect()
+            }
+        } catch (_: Exception) {}
+        resultTutors.distinctBy { it.name.lowercase() }
     }
 
     actual fun syncRequest(request: TutorRequest) {
@@ -128,7 +141,7 @@ actual object FirestoreSync {
                 val documentName =
                     "projects/$PROJECT_ID/databases/(default)/documents/requests/${request.id.jsonEscaped()}"
                 val jsonBody = """{"writes":[{"update":{"name":"$documentName","fields":{$encodedFields}}}]}"""
-                sendHttpRequest(URL("$BASE_URL:commit?key=$API_KEY"), jsonBody)
+                sendHttpRequest(URI.create("$BASE_URL:commit?key=$API_KEY").toURL(), jsonBody)
             } catch (e: Exception) {
                 println("FIRESTORE_REQUEST_SYNC_ERROR: ${e.message}")
             }
@@ -167,6 +180,37 @@ actual object FirestoreSync {
         val responseCode = conn.responseCode
         println("FIRESTORE_SYNC_HTTP: POST ${url.path} -> Response $responseCode")
         conn.disconnect()
+    }
+
+    private fun parseUsersFromResponse(json: String): List<Tutor> {
+        val tutors = mutableListOf<Tutor>()
+        try {
+            val docs = json.split("{\n      \"name\": \"")
+            for (doc in docs.drop(1)) {
+                val role = doc.substringAfter("\"role\": {\n          \"stringValue\": \"").substringBefore("\"")
+                if (role.equals("TUTOR", ignoreCase = true)) {
+                    val email = doc.substringAfter("\"email\": {\n          \"stringValue\": \"").substringBefore("\"")
+                    val name = doc.substringAfter("\"displayName\": {\n          \"stringValue\": \"").substringBefore("\"")
+                    val docId = email.trim().lowercase().replace(".", "_")
+                    
+                    if (name.isNotBlank() && !name.startsWith("{")) {
+                        tutors.add(
+                            Tutor(
+                                id = docId,
+                                name = name,
+                                school = "UB - Honor Society",
+                                subjects = listOf("Mathematics", "Physics", "Computer Science"),
+                                rating = "5.0",
+                                bio = "Registered Peer Tutor at UB.",
+                                availability = "Mon, Wed, Fri · 9:00 AM - 5:00 PM",
+                                mode = "Both"
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return tutors
     }
 
     private fun parseTutorsFromResponse(json: String): List<Tutor> {

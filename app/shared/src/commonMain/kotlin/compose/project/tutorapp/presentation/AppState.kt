@@ -245,7 +245,9 @@ class AppState(
 
     fun sessions(): List<TutorRequest> = getSessions(name, role)
 
-    fun tutor(id: String): Tutor? = getTutor(id)
+    fun tutor(id: String): Tutor? = tutors.firstOrNull { 
+        it.id.equals(id, ignoreCase = true) || it.name.equals(id, ignoreCase = true) 
+    } ?: getTutor(id)
 
     fun reminderEnabled(requestId: String): Boolean =
         storage.get("$KEY_REMINDERS.$requestId") == "true"
