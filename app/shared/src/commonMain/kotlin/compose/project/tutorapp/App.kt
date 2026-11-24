@@ -68,6 +68,7 @@ fun App() {
                         break
                     } else {
                         state.refreshRemoteTutors()
+                        state.refreshRemoteRequests()
                     }
                 }
                 delay(3000)

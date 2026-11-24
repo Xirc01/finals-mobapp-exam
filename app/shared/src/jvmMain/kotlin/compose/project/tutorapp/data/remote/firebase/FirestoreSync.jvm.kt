@@ -1,5 +1,6 @@
 package compose.project.tutorapp.data.remote.firebase
 
+import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.Tutor
 import compose.project.tutorapp.domain.model.TutorRequest
 import kotlinx.coroutines.CoroutineScope
@@ -90,7 +91,6 @@ actual object FirestoreSync {
     actual suspend fun fetchRegisteredTutors(): List<Tutor> = withContext(Dispatchers.IO) {
         val resultTutors = mutableListOf<Tutor>()
         try {
-            // Fetch users with role == TUTOR
             val usersUrl = URI.create("$BASE_URL/users?key=$API_KEY").toURL()
             val connUsers = usersUrl.openConnection() as HttpURLConnection
             connUsers.requestMethod = "GET"
@@ -102,7 +102,6 @@ actual object FirestoreSync {
                 connUsers.disconnect()
             }
 
-            // Fetch from tutors collection
             val tutorsUrl = URI.create("$BASE_URL/tutors?key=$API_KEY").toURL()
             val connTutors = tutorsUrl.openConnection() as HttpURLConnection
             connTutors.requestMethod = "GET"
@@ -115,6 +114,24 @@ actual object FirestoreSync {
             }
         } catch (_: Exception) {}
         resultTutors.distinctBy { it.name.lowercase() }
+    }
+
+    actual suspend fun fetchRequestsFromFirestore(): List<TutorRequest> = withContext(Dispatchers.IO) {
+        try {
+            val url = URI.create("$BASE_URL/requests?key=$API_KEY").toURL()
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "GET"
+            if (conn.responseCode == 200) {
+                val json = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                parseRequestsFromResponse(json)
+            } else {
+                conn.disconnect()
+                emptyList()
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     actual fun syncRequest(request: TutorRequest) {
@@ -221,6 +238,46 @@ actual object FirestoreSync {
             }
         } catch (_: Exception) {}
         return tutors
+    }
+
+    private fun parseRequestsFromResponse(json: String): List<TutorRequest> {
+        val requests = mutableListOf<TutorRequest>()
+        try {
+            val docs = json.split("{\n      \"name\": \"")
+            for (doc in docs.drop(1)) {
+                val id = doc.substringAfter("\"id\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val studentName = doc.substringAfter("\"studentName\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val tutorId = doc.substringAfter("\"tutorId\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val tutorName = doc.substringAfter("\"tutorName\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val subject = doc.substringAfter("\"subject\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val topic = doc.substringAfter("\"topic\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val details = doc.substringAfter("\"details\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val preferredTime = doc.substringAfter("\"preferredTime\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val statusStr = doc.substringAfter("\"status\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val declineReason = doc.substringAfter("\"declineReason\": {\n          \"stringValue\": \"").substringBefore("\"")
+
+                val status = runCatching { RequestStatus.valueOf(statusStr) }
+                    .getOrDefault(RequestStatus.OPEN)
+
+                if (id.isNotBlank() && studentName.isNotBlank() && !id.startsWith("{")) {
+                    requests.add(
+                        TutorRequest(
+                            id = id,
+                            studentName = studentName,
+                            tutorId = tutorId,
+                            tutorName = tutorName,
+                            subject = subject,
+                            topic = topic,
+                            details = details,
+                            preferredTime = preferredTime,
+                            status = status,
+                            declineReason = declineReason
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {}
+        return requests
     }
 
     private fun String.jsonEscaped(): String = buildString {

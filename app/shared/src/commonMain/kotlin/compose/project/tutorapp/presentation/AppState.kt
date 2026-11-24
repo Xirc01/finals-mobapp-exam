@@ -186,6 +186,15 @@ class AppState(
         } catch (_: Exception) {}
     }
 
+    suspend fun refreshRemoteRequests() {
+        try {
+            val remoteRequests = FirestoreSync.fetchRequestsFromFirestore()
+            if (remoteRequests.isNotEmpty()) {
+                updateRequestsFromRemote(remoteRequests)
+            }
+        } catch (_: Exception) {}
+    }
+
     fun updateAcceptingRequests(accepting: Boolean) {
         acceptingRequests = accepting
         storage.put(KEY_ACCEPTING, accepting.toString())

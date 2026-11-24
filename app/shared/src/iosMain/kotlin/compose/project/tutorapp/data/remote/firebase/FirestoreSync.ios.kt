@@ -12,4 +12,5 @@ actual object FirestoreSync {
     actual fun observeStudentRequests(studentName: String): Flow<List<TutorRequest>> = emptyFlow()
     actual suspend fun checkUserExists(email: String): Boolean = false
     actual suspend fun fetchRegisteredTutors(): List<Tutor> = emptyList()
+    actual suspend fun fetchRequestsFromFirestore(): List<TutorRequest> = emptyList()
 }
