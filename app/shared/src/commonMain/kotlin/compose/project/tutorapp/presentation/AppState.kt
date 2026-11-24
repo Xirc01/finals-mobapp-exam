@@ -33,7 +33,7 @@ class AppState(
 ) {
     private val getTutors = GetTutorsUseCase(tutorRepository)
     private val getTutor = GetTutorUseCase(tutorRepository)
-    private val getSessions = GetSessionsUseCase(requestRepository)
+    private val getSessions = GetSessionsUseCase()
     private val submitRequestUseCase = SubmitRequestUseCase(requestRepository)
     private val respondToRequest = RespondToRequestUseCase(requestRepository)
     private val cancelRequest = CancelRequestUseCase(requestRepository)
@@ -258,9 +258,26 @@ class AppState(
                 null -> false
             }
         }
-        val remoteById = relevantRequests.associateBy { it.id }
-        requests = requests.filterNot { it.id in remoteById } + relevantRequests
+        val localById = requests.associateBy { it.id }
+        val mergedRemoteRequests = relevantRequests.map { remote ->
+            val local = localById[remote.id] ?: return@map remote
+            remote.copy(status = mergeRequestStatus(local.status, remote.status))
+        }
+        val remoteById = mergedRemoteRequests.associateBy { it.id }
+        requests = requests.filterNot { it.id in remoteById } + mergedRemoteRequests
     }
+
+    private fun mergeRequestStatus(local: RequestStatus, remote: RequestStatus): RequestStatus =
+        when (local) {
+            RequestStatus.OPEN -> remote
+            RequestStatus.ACCEPTED -> when (remote) {
+                RequestStatus.OPEN, RequestStatus.DECLINED -> local
+                else -> remote
+            }
+            RequestStatus.DECLINED,
+            RequestStatus.COMPLETED,
+            RequestStatus.CANCELLED -> local
+        }
 
     fun hasTimeConflict(request: TutorRequest): Boolean = respondToRequest.hasTimeConflict(request)
 
@@ -268,7 +285,7 @@ class AppState(
         it.studentName.equals(name, ignoreCase = true) || it.studentName.equals(userEmail, ignoreCase = true)
     }
 
-    fun sessions(): List<TutorRequest> = getSessions(name, role)
+    fun sessions(): List<TutorRequest> = getSessions(requests, name, role)
 
     fun tutor(id: String): Tutor? = tutors.firstOrNull { 
         it.id.equals(id, ignoreCase = true) || it.name.equals(id, ignoreCase = true) 

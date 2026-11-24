@@ -2,7 +2,6 @@ package compose.project.tutorapp.data.repository
 
 import compose.project.tutorapp.data.local.AppStorage
 import compose.project.tutorapp.data.local.RecordCodec
-import compose.project.tutorapp.data.remote.firebase.FirestoreSync
 import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.TutorRequest
 import compose.project.tutorapp.domain.repository.RequestRepository
@@ -50,7 +49,6 @@ class RequestRepositoryImpl(private val storage: AppStorage) : RequestRepository
                     )
                 )
             )
-            FirestoreSync.syncRequest(request)
         }
         storage.put(KEY_REQUEST_IDS, RecordCodec.encode(currentIds))
         (previousIds - currentIds.toSet()).forEach { id ->

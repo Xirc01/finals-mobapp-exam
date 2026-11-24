@@ -42,6 +42,7 @@ fun App() {
         val backStack = remember { mutableStateListOf<AppScreen>() }
         var selectedTutor by remember { mutableStateOf<Tutor?>(null) }
         var activeRequestId by remember { mutableStateOf("") }
+        var tutorRequestFilter by remember { mutableStateOf("New") }
         var errorMessage by remember { mutableStateOf("") }
         var isLoggingIn by remember { mutableStateOf(false) }
         var loginJob by remember { mutableStateOf<Job?>(null) }
@@ -327,10 +328,15 @@ fun App() {
                 tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
                 onTab = { tab -> navigate(tutorTab(tab)) }
             ) {
-                HelpRequestsScreen(state) { request ->
-                    activeRequestId = request.id
-                    navigate(AppScreen.RequestDetail)
-                }
+                HelpRequestsScreen(
+                    state = state,
+                    filter = tutorRequestFilter,
+                    onFilterChange = { tutorRequestFilter = it },
+                    onRequest = { request ->
+                        activeRequestId = request.id
+                        navigate(AppScreen.RequestDetail)
+                    }
+                )
             }
 
             is AppScreen.RequestDetail -> {
@@ -381,7 +387,15 @@ fun App() {
                                         confirmationTitle = "Request declined"
                                         confirmationMessage = "You declined this tutoring request."
                                     }
-                                    if (state.role == UserRole.TUTOR) navigate(AppScreen.HelpRequests)
+                                    if (state.role == UserRole.TUTOR) {
+                                        tutorRequestFilter = when (status) {
+                                            RequestStatus.ACCEPTED -> "Accepted"
+                                            RequestStatus.COMPLETED,
+                                            RequestStatus.DECLINED -> "Past"
+                                            else -> tutorRequestFilter
+                                        }
+                                        navigateBackTo(AppScreen.HelpRequests)
+                                    }
                                 }
                             }
                         )

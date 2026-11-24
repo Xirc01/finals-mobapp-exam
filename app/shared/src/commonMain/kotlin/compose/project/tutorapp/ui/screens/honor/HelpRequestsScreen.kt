@@ -3,18 +3,18 @@ package compose.project.tutorapp.ui.screens.honor
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.TutorRequest
 import compose.project.tutorapp.presentation.AppState
 import compose.project.tutorapp.ui.components.*
 
 @Composable
-fun HelpRequestsScreen(state: AppState, onRequest: (TutorRequest) -> Unit) {
-    var filter by remember { mutableStateOf("New") }
+fun HelpRequestsScreen(
+    state: AppState,
+    filter: String,
+    onFilterChange: (String) -> Unit,
+    onRequest: (TutorRequest) -> Unit
+) {
     // Strict tutor account isolation: only show requests booked specifically for this tutor's name/email
     val incoming = state.requests.filter { request ->
         val isMyTutorAccount = request.tutorName.equals(state.name, ignoreCase = true) || 
@@ -36,7 +36,7 @@ fun HelpRequestsScreen(state: AppState, onRequest: (TutorRequest) -> Unit) {
             listOf("New", "Accepted", "Past"),
             filter,
             labels = mapOf("New" to "New (${incoming.count { it.status == RequestStatus.OPEN }})")
-        ) { filter = it }
+        ) { onFilterChange(it) }
         Text(
             if (state.acceptingRequests) "Requests sent specifically to your tutor profile" else "You're not accepting new requests",
             style = MaterialTheme.typography.bodyMedium
