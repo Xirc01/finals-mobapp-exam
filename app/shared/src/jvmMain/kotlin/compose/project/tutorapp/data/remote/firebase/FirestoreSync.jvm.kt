@@ -38,7 +38,7 @@ actual object FirestoreSync {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val docId = email.trim().lowercase().replace(".", "_")
-                val url = URI.create("$BASE_URL/users?documentId=$docId&key=$API_KEY").toURL()
+                val url = URI.create("$BASE_URL/users/$docId?key=$API_KEY").toURL()
                 val jsonBody = """
                     {
                       "fields": {
@@ -48,7 +48,7 @@ actual object FirestoreSync {
                       }
                     }
                 """.trimIndent()
-                sendHttpRequest(url, jsonBody)
+                sendHttpRequest(url, jsonBody, "PATCH")
             } catch (e: Exception) {
                 println("FIRESTORE_USER_SYNC_ERROR: ${e.message}")
             }
@@ -67,7 +67,7 @@ actual object FirestoreSync {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val docId = email.trim().lowercase().replace(".", "_")
-                val url = URI.create("$BASE_URL/tutors?documentId=$docId&key=$API_KEY").toURL()
+                val url = URI.create("$BASE_URL/tutors/$docId?key=$API_KEY").toURL()
                 val jsonBody = """
                     {
                       "fields": {
@@ -81,7 +81,7 @@ actual object FirestoreSync {
                       }
                     }
                 """.trimIndent()
-                sendHttpRequest(url, jsonBody)
+                sendHttpRequest(url, jsonBody, "PATCH")
             } catch (e: Exception) {
                 println("FIRESTORE_TUTOR_SYNC_ERROR: ${e.message}")
             }
@@ -138,7 +138,7 @@ actual object FirestoreSync {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val docId = request.id.trim().replace(".", "_")
-                val url = URI.create("$BASE_URL/requests?documentId=$docId&key=$API_KEY").toURL()
+                val url = URI.create("$BASE_URL/requests/$docId?key=$API_KEY").toURL()
                 val jsonBody = """
                     {
                       "fields": {
@@ -155,7 +155,7 @@ actual object FirestoreSync {
                       }
                     }
                 """.trimIndent()
-                sendHttpRequest(url, jsonBody)
+                sendHttpRequest(url, jsonBody, "PATCH")
             } catch (e: Exception) {
                 println("FIRESTORE_REQUEST_SYNC_ERROR: ${e.message}")
             }
@@ -164,16 +164,16 @@ actual object FirestoreSync {
 
     actual fun observeStudentRequests(studentName: String): Flow<List<TutorRequest>> = emptyFlow()
 
-    private fun sendHttpRequest(url: URL, jsonBody: String) {
+    private fun sendHttpRequest(url: URL, jsonBody: String, method: String = "POST") {
         val conn = url.openConnection() as HttpURLConnection
-        conn.requestMethod = "POST"
+        conn.requestMethod = method
         conn.setRequestProperty("Content-Type", "application/json")
         conn.doOutput = true
         conn.outputStream.use { os ->
             os.write(jsonBody.toByteArray(Charsets.UTF_8))
         }
         val responseCode = conn.responseCode
-        println("FIRESTORE_SYNC_HTTP: POST ${url.path} -> Response $responseCode")
+        println("FIRESTORE_SYNC_HTTP: $method ${url.path} -> Response $responseCode")
         conn.disconnect()
     }
 
