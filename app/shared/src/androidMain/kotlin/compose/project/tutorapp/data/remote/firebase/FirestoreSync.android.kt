@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
@@ -151,25 +152,48 @@ actual object FirestoreSync {
     actual fun syncRequest(request: TutorRequest) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val fields = mapOf(
-                    "id" to request.id,
-                    "studentName" to request.studentName,
-                    "tutorId" to request.tutorId,
-                    "tutorName" to request.tutorName,
-                    "subject" to request.subject,
-                    "topic" to request.topic,
-                    "details" to request.details,
-                    "preferredTime" to request.preferredTime,
-                    "status" to request.status.name,
-                    "declineReason" to request.declineReason
-                )
-                val encodedFields = fields.entries.joinToString(",") { (key, value) ->
-                    "\"${key.jsonEscaped()}\":{\"stringValue\":\"${value.jsonEscaped()}\"}"
+                repeat(5) { attempt ->
+                    val current = fetchRequestVersion(request.id)
+                    val status = mergeRequestStatusForSync(current?.status, request.status)
+                    val isCreate = current == null
+                    val fields = if (isCreate) {
+                        request.toFirestoreFields()
+                    } else {
+                        val statusFields = mutableListOf(
+                            "\"status\":{\"stringValue\":\"${status.name}\"}"
+                        )
+                        if (status == RequestStatus.DECLINED && status == request.status) {
+                            statusFields += "\"declineReason\":{\"stringValue\":\"${request.declineReason.jsonEscaped()}\"}"
+                        }
+                        statusFields.joinToString(",")
+                    }
+                    val documentName =
+                        "projects/$PROJECT_ID/databases/(default)/documents/requests/${request.id.jsonEscaped()}"
+                    val precondition = when {
+                        isCreate -> ""","currentDocument":{"exists":false}"""
+                        else -> ""","currentDocument":{"updateTime":"${current.updateTime}"}"""
+                    }
+                    val updateMask = if (isCreate) {
+                        ""
+                    } else if (status == RequestStatus.DECLINED && status == request.status) {
+                        ""","updateMask":{"fieldPaths":["status","declineReason"]}"""
+                    } else {
+                        ""","updateMask":{"fieldPaths":["status"]}"""
+                    }
+                    val jsonBody =
+                        """{"writes":[{"update":{"name":"$documentName","fields":{$fields}}$updateMask$precondition}]}"""
+                    val result = sendCommitRequest(jsonBody)
+                    if (result.code in 200..299) return@launch
+                    if (attempt < 4 && (
+                            result.code == 409 ||
+                                result.code == 400 && result.body.contains("FAILED_PRECONDITION")
+                            )
+                    ) {
+                        return@repeat
+                    }
+                    throw IOException("Firestore request sync failed (${result.code}): ${result.body}")
                 }
-                val documentName =
-                    "projects/$PROJECT_ID/databases/(default)/documents/requests/${request.id.jsonEscaped()}"
-                val jsonBody = """{"writes":[{"update":{"name":"$documentName","fields":{$encodedFields}}}]}"""
-                sendHttpRequest(URI.create("$BASE_URL:commit?key=$API_KEY").toURL(), jsonBody)
+                throw IOException("Firestore request sync could not apply the latest request status.")
             } catch (e: Exception) {
                 println("FIRESTORE_REQUEST_SYNC_ERROR: ${e.message}")
             }
@@ -209,6 +233,74 @@ actual object FirestoreSync {
         println("FIRESTORE_SYNC_HTTP: POST ${url.path} -> Response $responseCode")
         conn.disconnect()
     }
+
+    private data class RemoteRequestVersion(
+        val updateTime: String,
+        val status: RequestStatus
+    )
+
+    private data class CommitResult(val code: Int, val body: String)
+
+    private fun fetchRequestVersion(requestId: String): RemoteRequestVersion? {
+        val url = URI.create("$BASE_URL/requests/${requestId.jsonEscaped()}?key=$API_KEY").toURL()
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        val code = conn.responseCode
+        if (code == HttpURLConnection.HTTP_NOT_FOUND) {
+            conn.disconnect()
+            return null
+        }
+        val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+            ?.bufferedReader()
+            ?.use { it.readText() }
+            .orEmpty()
+        conn.disconnect()
+        if (code !in 200..299) {
+            throw IOException("Firestore request read failed ($code): $body")
+        }
+        val updateTime = Regex(""""updateTime"\s*:\s*"([^"]+)"""")
+            .find(body)?.groupValues?.get(1)
+            ?: throw IOException("Firestore request response did not contain updateTime.")
+        val statusName = Regex(""""status"\s*:\s*\{\s*"stringValue"\s*:\s*"([^"]+)"""")
+            .find(body)?.groupValues?.get(1)
+            ?: throw IOException("Firestore request response did not contain status.")
+        val status = runCatching { RequestStatus.valueOf(statusName) }.getOrElse {
+            throw IOException("Firestore request has an unknown status: $statusName")
+        }
+        return RemoteRequestVersion(updateTime, status)
+    }
+
+    private fun sendCommitRequest(jsonBody: String): CommitResult {
+        val url = URI.create("$BASE_URL:commit?key=$API_KEY").toURL()
+        val conn = url.openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.doOutput = true
+        conn.outputStream.use { it.write(jsonBody.toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+            ?.bufferedReader()
+            ?.use { it.readText() }
+            .orEmpty()
+        conn.disconnect()
+        return CommitResult(code, body)
+    }
+
+    private fun TutorRequest.toFirestoreFields(): String =
+        listOf(
+            "id" to id,
+            "studentName" to studentName,
+            "tutorId" to tutorId,
+            "tutorName" to tutorName,
+            "subject" to subject,
+            "topic" to topic,
+            "details" to details,
+            "preferredTime" to preferredTime,
+            "status" to status.name,
+            "declineReason" to declineReason
+        ).joinToString(",") { (key, value) ->
+            "\"${key.jsonEscaped()}\":{\"stringValue\":\"${value.jsonEscaped()}\"}"
+        }
 
     private fun parseUsersFromResponse(json: String): List<Tutor> {
         val tutors = mutableListOf<Tutor>()
@@ -286,11 +378,13 @@ actual object FirestoreSync {
                 val topic = doc.substringAfter("\"topic\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val details = doc.substringAfter("\"details\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val preferredTime = doc.substringAfter("\"preferredTime\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val statusStr = doc.substringAfter("\"status\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val statusStr = Regex(""""status"\s*:\s*\{\s*"stringValue"\s*:\s*"([^"]+)"""")
+                    .find(doc)?.groupValues?.get(1)
                 val declineReason = doc.substringAfter("\"declineReason\": {\n          \"stringValue\": \"").substringBefore("\"")
 
-                val status = runCatching { RequestStatus.valueOf(statusStr) }
-                    .getOrDefault(RequestStatus.OPEN)
+                val status = statusStr?.let {
+                    runCatching { RequestStatus.valueOf(it) }.getOrNull()
+                } ?: continue
 
                 if (id.isNotBlank() && studentName.isNotBlank() && !id.startsWith("{")) {
                     requests.add(

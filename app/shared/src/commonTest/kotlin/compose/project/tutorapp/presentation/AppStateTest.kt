@@ -2,6 +2,7 @@ package compose.project.tutorapp.presentation
 
 import compose.project.tutorapp.data.local.AppStorage
 import compose.project.tutorapp.data.local.RecordCodec
+import compose.project.tutorapp.data.remote.firebase.mergeRequestStatusForSync
 import compose.project.tutorapp.di.AppContainer
 import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.TutorRequest
@@ -12,6 +13,22 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class AppStateTest {
+    @Test
+    fun staleFirestoreRequestWritesCannotReopenAcceptedRequests() {
+        assertEquals(
+            RequestStatus.ACCEPTED,
+            mergeRequestStatusForSync(RequestStatus.ACCEPTED, RequestStatus.OPEN)
+        )
+        assertEquals(
+            RequestStatus.COMPLETED,
+            mergeRequestStatusForSync(RequestStatus.ACCEPTED, RequestStatus.COMPLETED)
+        )
+        assertEquals(
+            RequestStatus.DECLINED,
+            mergeRequestStatusForSync(RequestStatus.DECLINED, RequestStatus.ACCEPTED)
+        )
+    }
+
     @Test
     fun guestStudentRoleAndNameArePersisted() {
         val storage = MemoryStorage()
