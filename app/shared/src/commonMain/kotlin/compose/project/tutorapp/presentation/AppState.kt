@@ -229,6 +229,7 @@ class AppState(
             time = time
         )
         requests = requestRepository.getRequests()
+        FirestoreSync.syncRequest(request)
         return request.id
     }
 
@@ -239,6 +240,10 @@ class AppState(
             respondToRequest(id, status, declineReason)
         }
         requests = requestRepository.getRequests()
+        val updated = requests.firstOrNull { it.id == id }
+        if (updated != null) {
+            FirestoreSync.syncRequest(updated)
+        }
     }
 
     fun updateRequestsFromRemote(remoteRequests: List<TutorRequest>) {

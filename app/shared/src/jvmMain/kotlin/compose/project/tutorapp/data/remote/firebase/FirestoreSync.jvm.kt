@@ -137,25 +137,25 @@ actual object FirestoreSync {
     actual fun syncRequest(request: TutorRequest) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val fields = mapOf(
-                    "id" to request.id,
-                    "studentName" to request.studentName,
-                    "tutorId" to request.tutorId,
-                    "tutorName" to request.tutorName,
-                    "subject" to request.subject,
-                    "topic" to request.topic,
-                    "details" to request.details,
-                    "preferredTime" to request.preferredTime,
-                    "status" to request.status.name,
-                    "declineReason" to request.declineReason
-                )
-                val encodedFields = fields.entries.joinToString(",") { (key, value) ->
-                    "\"${key.jsonEscaped()}\":{\"stringValue\":\"${value.jsonEscaped()}\"}"
-                }
-                val documentName =
-                    "projects/$PROJECT_ID/databases/(default)/documents/requests/${request.id.jsonEscaped()}"
-                val jsonBody = """{"writes":[{"update":{"name":"$documentName","fields":{$encodedFields}}}]}"""
-                sendHttpRequest(URI.create("$BASE_URL:commit?key=$API_KEY").toURL(), jsonBody)
+                val docId = request.id.trim().replace(".", "_")
+                val url = URI.create("$BASE_URL/requests?documentId=$docId&key=$API_KEY").toURL()
+                val jsonBody = """
+                    {
+                      "fields": {
+                        "id": { "stringValue": "${request.id.jsonEscaped()}" },
+                        "studentName": { "stringValue": "${request.studentName.jsonEscaped()}" },
+                        "tutorId": { "stringValue": "${request.tutorId.jsonEscaped()}" },
+                        "tutorName": { "stringValue": "${request.tutorName.jsonEscaped()}" },
+                        "subject": { "stringValue": "${request.subject.jsonEscaped()}" },
+                        "topic": { "stringValue": "${request.topic.jsonEscaped()}" },
+                        "details": { "stringValue": "${request.details.jsonEscaped()}" },
+                        "preferredTime": { "stringValue": "${request.preferredTime.jsonEscaped()}" },
+                        "status": { "stringValue": "${request.status.name.jsonEscaped()}" },
+                        "declineReason": { "stringValue": "${request.declineReason.jsonEscaped()}" }
+                      }
+                    }
+                """.trimIndent()
+                sendHttpRequest(url, jsonBody)
             } catch (e: Exception) {
                 println("FIRESTORE_REQUEST_SYNC_ERROR: ${e.message}")
             }
