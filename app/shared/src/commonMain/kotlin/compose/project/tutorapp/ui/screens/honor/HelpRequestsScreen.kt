@@ -3,6 +3,10 @@ package compose.project.tutorapp.ui.screens.honor
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.TutorRequest
 import compose.project.tutorapp.presentation.AppState
@@ -11,39 +15,57 @@ import compose.project.tutorapp.ui.components.*
 @Composable
 fun HelpRequestsScreen(
     state: AppState,
-    filter: String,
-    onFilterChange: (String) -> Unit,
+    filter: String = "New",
+    onFilterChange: (String) -> Unit = {},
     onRequest: (TutorRequest) -> Unit
 ) {
-    // Strict tutor account isolation: only show requests booked specifically for this tutor's name/email
+    var mainFilter by remember(filter) { mutableStateOf(filter) }
+    var pastSubFilter by remember { mutableStateOf("All Past") }
+
+    // Strict tutor account isolation
     val incoming = state.requests.filter { request ->
-        val isMyTutorAccount = request.tutorName.equals(state.name, ignoreCase = true) || 
-                               request.tutorName.equals(state.userEmail, ignoreCase = true) ||
-                               request.tutorId.equals(state.name, ignoreCase = true)
-        isMyTutorAccount && request.status != RequestStatus.CANCELLED
+        request.tutorName.equals(state.name, ignoreCase = true) || 
+        request.tutorName.equals(state.userEmail, ignoreCase = true) ||
+        request.tutorId.equals(state.name, ignoreCase = true)
     }
 
     val displayed = incoming.filter { request ->
-        when (filter) {
+        when (mainFilter) {
             "New" -> request.status == RequestStatus.OPEN
             "Accepted" -> request.status == RequestStatus.ACCEPTED
-            else -> request.status in listOf(RequestStatus.DECLINED, RequestStatus.COMPLETED)
+            else -> when (pastSubFilter) {
+                "Completed" -> request.status == RequestStatus.COMPLETED
+                "Declined" -> request.status == RequestStatus.DECLINED
+                "Cancelled" -> request.status == RequestStatus.CANCELLED
+                else -> request.status in listOf(RequestStatus.COMPLETED, RequestStatus.DECLINED, RequestStatus.CANCELLED)
+            }
         }
     }.reversed()
 
     PageContent {
         ChoiceRow(
             listOf("New", "Accepted", "Past"),
-            filter,
+            mainFilter,
             labels = mapOf("New" to "New (${incoming.count { it.status == RequestStatus.OPEN }})")
-        ) { onFilterChange(it) }
+        ) { 
+            mainFilter = it
+            onFilterChange(it)
+        }
+
+        if (mainFilter == "Past") {
+            ChoiceRow(
+                listOf("All Past", "Completed", "Declined", "Cancelled"),
+                pastSubFilter
+            ) { pastSubFilter = it }
+        }
+
         Text(
             if (state.acceptingRequests) "Requests sent specifically to your tutor profile" else "You're not accepting new requests",
             style = MaterialTheme.typography.bodyMedium
         )
         if (displayed.isEmpty()) {
             EmptyState(
-                if (incoming.isEmpty()) "No help requests yet" else "Nothing in $filter",
+                if (incoming.isEmpty()) "No help requests yet" else "Nothing in ${if (mainFilter == "Past") pastSubFilter else mainFilter}",
                 if (incoming.isEmpty()) "New requests booked specifically with your tutor account will appear here." else "Requests in this category will appear here."
             )
         } else {

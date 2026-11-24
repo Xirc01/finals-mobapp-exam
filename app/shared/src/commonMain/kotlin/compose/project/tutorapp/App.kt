@@ -117,42 +117,41 @@ fun App() {
         }
 
         LaunchedEffect(state.role, state.name, state.userEmail) {
-            if (state.role != UserRole.STUDENT || state.name.isBlank() || state.userEmail.isBlank()) {
-                return@LaunchedEffect
-            }
-
-            var previousStatuses: Map<String, RequestStatus>? = null
-            try {
-                FirestoreSync.observeStudentRequests(state.name).collect { remoteRequests ->
-                    val oldStatuses = previousStatuses
-                    if (oldStatuses != null) {
-                        val localStatuses = state.requests.associate { it.id to it.status }
-                        val changedRequests = remoteRequests.filter { request ->
-                            oldStatuses[request.id]?.let { oldStatus ->
-                                oldStatus != request.status && localStatuses[request.id] != request.status
-                            } == true
-                        }
-                        if (changedRequests.isNotEmpty()) {
-                            confirmationTitle = "Request updates"
-                            confirmationMessage = changedRequests.joinToString("\n") { request ->
-                                when (request.status) {
-                                    RequestStatus.ACCEPTED -> "${request.tutorName} accepted your request."
-                                    RequestStatus.DECLINED -> "${request.tutorName} declined your request."
-                                    RequestStatus.COMPLETED -> "${request.tutorName} marked your session complete."
-                                    RequestStatus.CANCELLED -> "${request.tutorName} cancelled your request or session."
-                                    RequestStatus.OPEN -> ""
-                                }
-                            }
-                        }
-                    }
-                    previousStatuses = remoteRequests.associate { it.id to it.status }
-                    state.updateRequestsFromRemote(remoteRequests)
+            if (state.role != UserRole.STUDENT) return@LaunchedEffect
+            var previousStatuses = state.myRequests().associate { it.id to it.status }
+            while (state.role == UserRole.STUDENT) {
+                delay(2000)
+                val currentMyRequests = state.myRequests()
+                val currentStatuses = currentMyRequests.associate { it.id to it.status }
+                
+                val newlyAccepted = currentMyRequests.filter { req ->
+                    req.status == RequestStatus.ACCEPTED && previousStatuses[req.id] == RequestStatus.OPEN
                 }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                confirmationTitle = "Request updates unavailable"
-                confirmationMessage = error.message ?: "Unable to receive live request updates."
+                val newlyDeclined = currentMyRequests.filter { req ->
+                    req.status == RequestStatus.DECLINED && previousStatuses[req.id] == RequestStatus.OPEN
+                }
+                val newlyCompleted = currentMyRequests.filter { req ->
+                    req.status == RequestStatus.COMPLETED && previousStatuses[req.id] == RequestStatus.ACCEPTED
+                }
+                
+                if (newlyAccepted.isNotEmpty()) {
+                    confirmationTitle = "Request Accepted!"
+                    confirmationMessage = newlyAccepted.joinToString("\n") { 
+                        "Great news! ${it.tutorName} has accepted your tutoring request for ${it.subject} (${it.preferredTime})." 
+                    }
+                } else if (newlyDeclined.isNotEmpty()) {
+                    confirmationTitle = "Request Declined"
+                    confirmationMessage = newlyDeclined.joinToString("\n") { 
+                        "${it.tutorName} declined your tutoring request for ${it.subject}." 
+                    }
+                } else if (newlyCompleted.isNotEmpty()) {
+                    confirmationTitle = "Session Completed"
+                    confirmationMessage = newlyCompleted.joinToString("\n") { 
+                        "${it.tutorName} marked your session for ${it.subject} as completed." 
+                    }
+                }
+                
+                previousStatuses = currentStatuses
             }
         }
 
@@ -225,7 +224,7 @@ fun App() {
             is AppScreen.Tutors -> AppPage(
                 title = "Find tutors",
                 selectedTab = "Tutors",
-                tabs = listOf("Tutors", "Requests", "Settings"),
+                tabs = listOf("Tutors", "Requests", "Sessions", "Settings"),
                 onTab = { tab -> navigate(studentTab(tab)) }
             ) {
                 FindTutorsScreen(
@@ -241,7 +240,7 @@ fun App() {
                 val tutor = selectedTutor
                 if (tutor == null) {
                     AppPage(
-                        "Find tutors", selectedTab = "Tutors", tabs = listOf("Tutors", "Requests", "Settings"),
+                        "Find tutors", selectedTab = "Tutors", tabs = listOf("Tutors", "Requests", "Sessions", "Settings"),
                         onTab = { navigate(studentTab(it)) }) {
                         EmptyState("Tutor not found", "Go back and choose a tutor from the list.")
                     }
@@ -281,7 +280,7 @@ fun App() {
             is AppScreen.MyRequests -> AppPage(
                 title = "My requests",
                 selectedTab = "Requests",
-                tabs = listOf("Tutors", "Requests", "Settings"),
+                tabs = listOf("Tutors", "Requests", "Sessions", "Settings"),
                 onTab = { tab -> navigate(studentTab(tab)) }
             ) {
                 MyRequestsScreen(
@@ -307,7 +306,7 @@ fun App() {
             is AppScreen.Settings -> AppPage(
                 title = "Settings",
                 selectedTab = "Settings",
-                tabs = if (state.role == UserRole.TUTOR) listOf("Requests", "Sessions", "Profile", "Settings") else listOf("Tutors", "Requests", "Settings"),
+                tabs = if (state.role == UserRole.TUTOR) listOf("Requests", "Sessions", "Profile", "Settings") else listOf("Tutors", "Requests", "Sessions", "Settings"),
                 onTab = { tab -> navigate(if (state.role == UserRole.TUTOR) tutorTab(tab) else studentTab(tab)) }
             ) {
                 SettingsScreen(
@@ -406,8 +405,8 @@ fun App() {
             is AppScreen.Sessions -> AppPage(
                 title = "Sessions",
                 selectedTab = "Sessions",
-                tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
-                onTab = { tab -> navigate(tutorTab(tab)) }
+                tabs = if (state.role == UserRole.TUTOR) listOf("Requests", "Sessions", "Profile", "Settings") else listOf("Tutors", "Requests", "Sessions", "Settings"),
+                onTab = { tab -> navigate(if (state.role == UserRole.TUTOR) tutorTab(tab) else studentTab(tab)) }
             ) {
                 SessionsScreen(state) { request ->
                     activeRequestId = request.id

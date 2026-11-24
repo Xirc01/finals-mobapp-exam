@@ -234,16 +234,12 @@ class AppState(
     }
 
     fun updateRequestStatus(id: String, status: RequestStatus, declineReason: String = "") {
-        if (status == RequestStatus.CANCELLED) {
-            cancelRequest(id)
-        } else {
-            respondToRequest(id, status, declineReason)
-        }
-        requests = requestRepository.getRequests()
-        val updated = requests.firstOrNull { it.id == id }
-        if (updated != null) {
-            FirestoreSync.syncRequest(updated)
-        }
+        val target = requests.firstOrNull { it.id == id } ?: return
+        val updatedTarget = target.copy(status = status, declineReason = declineReason.trim())
+        val updatedRequests = requests.map { if (it.id == id) updatedTarget else it }
+        requests = updatedRequests
+        requestRepository.saveRequests(updatedRequests)
+        FirestoreSync.syncRequest(updatedTarget)
     }
 
     fun updateRequestsFromRemote(remoteRequests: List<TutorRequest>) {

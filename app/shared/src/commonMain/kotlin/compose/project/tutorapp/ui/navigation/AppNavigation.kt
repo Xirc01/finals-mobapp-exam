@@ -27,6 +27,7 @@ fun homeScreen(role: UserRole?): AppScreen =
 
 fun studentTab(tab: String): AppScreen = when (tab) {
     "Requests" -> AppScreen.MyRequests
+    "Sessions" -> AppScreen.Sessions
     "Settings" -> AppScreen.Settings
     else -> AppScreen.Tutors
 }

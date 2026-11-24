@@ -17,16 +17,20 @@ fun MyRequestsScreen(
     onRequest: (TutorRequest) -> Unit,
     onCancelRequest: (TutorRequest) -> Unit
 ) {
-    var filter by remember { mutableStateOf("All") }
+    var mainFilter by remember { mutableStateOf("All") }
+    var pastSubFilter by remember { mutableStateOf("All Past") }
+
     val myRequests = state.myRequests()
     val displayed = myRequests.filter { request ->
-        when (filter) {
+        when (mainFilter) {
             "Pending" -> request.status == RequestStatus.OPEN
             "Accepted" -> request.status == RequestStatus.ACCEPTED
-            "Past" -> request.status in listOf(
-                RequestStatus.DECLINED, RequestStatus.COMPLETED, RequestStatus.CANCELLED
-            )
-
+            "Past" -> when (pastSubFilter) {
+                "Completed" -> request.status == RequestStatus.COMPLETED
+                "Declined" -> request.status == RequestStatus.DECLINED
+                "Cancelled" -> request.status == RequestStatus.CANCELLED
+                else -> request.status in listOf(RequestStatus.COMPLETED, RequestStatus.DECLINED, RequestStatus.CANCELLED)
+            }
             else -> true
         }
     }.reversed()
@@ -35,10 +39,15 @@ fun MyRequestsScreen(
     }
 
     PageContent {
-        ChoiceRow(listOf("All", "Pending", "Accepted", "Past"), filter) { filter = it }
+        ChoiceRow(listOf("All", "Pending", "Accepted", "Past"), mainFilter) { mainFilter = it }
+
+        if (mainFilter == "Past") {
+            ChoiceRow(listOf("All Past", "Completed", "Declined", "Cancelled"), pastSubFilter) { pastSubFilter = it }
+        }
+
         if (displayed.isEmpty()) {
             EmptyState(
-                if (myRequests.isEmpty()) "No requests yet" else "Nothing in $filter",
+                if (myRequests.isEmpty()) "No requests yet" else "Nothing in ${if (mainFilter == "Past") pastSubFilter else mainFilter}",
                 if (myRequests.isEmpty()) "Find a tutor and send your first help request." else "Your requests will appear here."
             )
         } else {
