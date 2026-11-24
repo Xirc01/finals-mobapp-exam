@@ -1,44 +1,26 @@
 {
   "project_info": {
-    "project_number": "798758410530",
-    "project_id": "project-peer-tutor",
-    "storage_bucket": "project-peer-tutor.firebasestorage.app"
+    "project_number": "639061772915",
+    "project_id": "project-peer-tutor-37d06",
+    "storage_bucket": "project-peer-tutor-37d06.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:798758410530:android:445231eec5905f66f52d7b",
+        "mobilesdk_app_id": "1:639061772915:android:989f47d1fabd329c61b806",
         "android_client_info": {
-          "package_name": "compose.project.tutorapp"
+          "package_name": "com.mobapp.tutor"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "798758410530-qlkd419joaam3qbc2tsaij3h93dv3ltq.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "compose.project.tutorapp",
-            "certificate_hash": "2eadcac2056f3a58b08892a3ab5457d810d23592"
-          }
-        },
-        {
-          "client_id": "798758410530-upeho7etak6dshcta06fato09d513u8t.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBriQ0lTfYNncJtKoFeElBaelzhXiM9ubk"
+          "current_key": "AIzaSyCquOLfDu5OlYyglKUbKuph8Qn0mBhmmGw"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "798758410530-upeho7etak6dshcta06fato09d513u8t.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }

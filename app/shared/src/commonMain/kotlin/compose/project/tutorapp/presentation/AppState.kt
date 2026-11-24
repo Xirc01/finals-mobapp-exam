@@ -20,6 +20,7 @@ import compose.project.tutorapp.domain.usecase.RespondToRequestUseCase
 import compose.project.tutorapp.domain.usecase.SubmitRequestUseCase
 import compose.project.tutorapp.domain.usecase.UpdateTutorProfileUseCase
 import compose.project.tutorapp.domain.validation.AuthValidator
+import kotlin.math.abs
 
 enum class TutorSort {
     NAME,
@@ -235,7 +236,17 @@ class AppState(
 
     fun updateRequestStatus(id: String, status: RequestStatus, declineReason: String = "") {
         val target = requests.firstOrNull { it.id == id } ?: return
-        val updatedTarget = target.copy(status = status, declineReason = declineReason.trim())
+        val generatedTxnId = if (status == RequestStatus.COMPLETED && target.transactionId.isBlank()) {
+            val hash = abs((target.id + target.studentName + target.tutorName + target.preferredTime).hashCode())
+            "TXN-${hash.toString(16).uppercase().padStart(8, '0').take(8)}"
+        } else {
+            target.transactionId
+        }
+        val updatedTarget = target.copy(
+            status = status, 
+            declineReason = declineReason.trim(),
+            transactionId = generatedTxnId
+        )
         val updatedRequests = requests.map { if (it.id == id) updatedTarget else it }
         requests = updatedRequests
         requestRepository.saveRequests(updatedRequests)

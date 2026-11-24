@@ -16,8 +16,8 @@ import java.net.URI
 import java.net.URL
 
 actual object FirestoreSync {
-    private const val PROJECT_ID = "project-peer-tutor"
-    private const val API_KEY = "AIzaSyBriQ0lTfYNncJtKoFeElBaelzhXiM9ubk"
+    private const val PROJECT_ID = "project-peer-tutor-37d06"
+    private const val API_KEY = "AIzaSyCquOLfDu5OlYyglKUbKuph8Qn0mBhmmGw"
     private const val BASE_URL = "https://firestore.googleapis.com/v1/projects/$PROJECT_ID/databases/(default)/documents"
 
     actual suspend fun checkUserExists(email: String): Boolean = withContext(Dispatchers.IO) {
@@ -35,7 +35,7 @@ actual object FirestoreSync {
         }
     }
 
-    actual fun syncUser(email: String, name: String, role: String) {
+    actual fun syncUser(email: String, name: String, role: String?) {
         if (email.isBlank()) return
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -49,7 +49,7 @@ actual object FirestoreSync {
                           "fields": {
                             "email": { "stringValue": "${email.jsonEscaped()}" },
                             "displayName": { "stringValue": "${name.jsonEscaped()}" },
-                            "role": { "stringValue": "${role.jsonEscaped()}" }
+                            "role": { "stringValue": "${(role ?: "STUDENT").jsonEscaped()}" }
                           }
                         },
                         "updateMask": {

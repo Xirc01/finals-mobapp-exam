@@ -11,7 +11,7 @@ class RequestRepositoryImpl(private val storage: AppStorage) : RequestRepository
     override fun getRequests(): List<TutorRequest> =
         RecordCodec.decode(storage.get(KEY_REQUEST_IDS).orEmpty()).orEmpty().mapNotNull { id ->
             val fields = storage.get("$KEY_REQUESTS.$id")?.let(RecordCodec::decode)
-                ?.takeIf { it.size == REQUEST_FIELD_COUNT } ?: return@mapNotNull null
+                ?.takeIf { it.size >= 10 } ?: return@mapNotNull null
             val status = runCatching { RequestStatus.valueOf(fields[8]) }.getOrNull()
                 ?: return@mapNotNull null
             TutorRequest(
@@ -24,7 +24,8 @@ class RequestRepositoryImpl(private val storage: AppStorage) : RequestRepository
                 details = fields[6],
                 preferredTime = fields[7],
                 status = status,
-                declineReason = fields[9]
+                declineReason = fields[9],
+                transactionId = fields.getOrNull(10).orEmpty()
             )
         }
 
@@ -45,7 +46,8 @@ class RequestRepositoryImpl(private val storage: AppStorage) : RequestRepository
                         request.details,
                         request.preferredTime,
                         request.status.name,
-                        request.declineReason
+                        request.declineReason,
+                        request.transactionId
                     )
                 )
             )
@@ -66,6 +68,5 @@ class RequestRepositoryImpl(private val storage: AppStorage) : RequestRepository
     private companion object {
         const val KEY_REQUESTS = "requests"
         const val KEY_REQUEST_IDS = "request.ids"
-        const val REQUEST_FIELD_COUNT = 10
     }
 }
