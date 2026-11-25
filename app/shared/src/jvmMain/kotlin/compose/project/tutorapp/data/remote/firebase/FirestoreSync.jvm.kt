@@ -91,25 +91,38 @@ actual object FirestoreSync {
 
     actual suspend fun fetchRegisteredTutors(): List<Tutor> = withContext(Dispatchers.IO) {
         val resultTutors = mutableListOf<Tutor>()
+        val activeUserIds = mutableSetOf<String>()
+        val activeUserNames = mutableSetOf<String>()
+
         try {
+            // 1. Fetch active users from users collection
             val usersUrl = URI.create("$BASE_URL/users?key=$API_KEY").toURL()
             val connUsers = usersUrl.openConnection() as HttpURLConnection
             connUsers.requestMethod = "GET"
             if (connUsers.responseCode == 200) {
                 val json = connUsers.inputStream.bufferedReader().use { it.readText() }
                 connUsers.disconnect()
-                resultTutors.addAll(parseUsersFromResponse(json))
+                val (tutorsFromUsers, ids, names) = parseUsersWithDetails(json)
+                resultTutors.addAll(tutorsFromUsers)
+                activeUserIds.addAll(ids)
+                activeUserNames.addAll(names)
             } else {
                 connUsers.disconnect()
             }
 
+            // 2. Fetch tutors from tutors collection, BUT filter out tutors whose account was deleted from users collection!
             val tutorsUrl = URI.create("$BASE_URL/tutors?key=$API_KEY").toURL()
             val connTutors = tutorsUrl.openConnection() as HttpURLConnection
             connTutors.requestMethod = "GET"
             if (connTutors.responseCode == 200) {
                 val json = connTutors.inputStream.bufferedReader().use { it.readText() }
                 connTutors.disconnect()
-                resultTutors.addAll(parseTutorsFromResponse(json))
+                val tutorsFromCollection = parseTutorsFromResponse(json)
+                val activeTutorsFromCollection = tutorsFromCollection.filter { tutor ->
+                    activeUserIds.contains(tutor.id.lowercase()) ||
+                    activeUserNames.any { it.equals(tutor.name, ignoreCase = true) }
+                }
+                resultTutors.addAll(activeTutorsFromCollection)
             } else {
                 connTutors.disconnect()
             }
@@ -153,8 +166,7 @@ actual object FirestoreSync {
                         "preferredTime": { "stringValue": "${request.preferredTime.jsonEscaped()}" },
                         "status": { "stringValue": "${request.status.name.jsonEscaped()}" },
                         "declineReason": { "stringValue": "${request.declineReason.jsonEscaped()}" },
-                        "transactionId": { "stringValue": "${request.transactionId.jsonEscaped()}" },
-                        "createdAt": { "integerValue": "${request.createdAt}" }
+                        "transactionId": { "stringValue": "${request.transactionId.jsonEscaped()}" }
                       }
                     }
                 """.trimIndent()
@@ -189,48 +201,53 @@ actual object FirestoreSync {
         conn.disconnect()
     }
 
-    private fun parseUsersFromResponse(json: String): List<Tutor> {
+    private fun parseUsersWithDetails(json: String): Triple<List<Tutor>, Set<String>, Set<String>> {
         val tutors = mutableListOf<Tutor>()
+        val activeIds = mutableSetOf<String>()
+        val activeNames = mutableSetOf<String>()
         try {
-            val docs = json.split("{\n      \"name\": \"")
+            val docs = json.split("projects/$PROJECT_ID/databases/(default)/documents/users/")
             for (doc in docs.drop(1)) {
-                val role = doc.substringAfter("\"role\": {\n          \"stringValue\": \"").substringBefore("\"")
-                if (role.equals("TUTOR", ignoreCase = true)) {
-                    val email = doc.substringAfter("\"email\": {\n          \"stringValue\": \"").substringBefore("\"")
-                    val name = doc.substringAfter("\"displayName\": {\n          \"stringValue\": \"").substringBefore("\"")
-                    val docId = email.trim().lowercase().replace(".", "_")
-                    if (name.isNotBlank() && !name.startsWith("{")) {
-                        tutors.add(
-                            Tutor(
-                                id = docId,
-                                name = name,
-                                school = "UB - Honor Society",
-                                subjects = listOf("Mathematics", "Physics", "Computer Science"),
-                                rating = "5.0",
-                                bio = "Registered Peer Tutor at UB.",
-                                availability = "Mon, Wed, Fri · 9:00 AM - 5:00 PM",
-                                mode = "Both"
-                            )
+                val email = extractField(doc, "email")
+                val name = extractField(doc, "displayName")
+                val role = extractField(doc, "role")
+                val docId = email.trim().lowercase().replace(".", "_")
+
+                if (docId.isNotBlank()) activeIds.add(docId)
+                if (name.isNotBlank()) activeNames.add(name)
+
+                if (role.equals("TUTOR", ignoreCase = true) && name.isNotBlank()) {
+                    tutors.add(
+                        Tutor(
+                            id = docId,
+                            name = name,
+                            school = "UB - Honor Society",
+                            subjects = listOf("Mathematics", "Physics", "Computer Science"),
+                            rating = "5.0",
+                            bio = "Registered Peer Tutor at UB.",
+                            availability = "Mon, Wed, Fri · 9:00 AM - 5:00 PM",
+                            mode = "Both"
                         )
-                    }
+                    )
                 }
             }
         } catch (_: Exception) {}
-        return tutors
+        return Triple(tutors, activeIds, activeNames)
     }
 
     private fun parseTutorsFromResponse(json: String): List<Tutor> {
         val tutors = mutableListOf<Tutor>()
         try {
-            val docs = json.split("{\n      \"name\": \"")
+            val docs = json.split("projects/$PROJECT_ID/databases/(default)/documents/tutors/")
             for (doc in docs.drop(1)) {
-                val id = doc.substringAfter("\"id\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val name = doc.substringAfter("\"name\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val bio = doc.substringAfter("\"bio\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val availability = doc.substringAfter("\"availability\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val mode = doc.substringAfter("\"mode\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val subStr = doc.substringAfter("\"subjects\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val id = extractField(doc, "id").ifBlank { doc.substringBefore("\"") }
+                val name = extractField(doc, "name")
+                val bio = extractField(doc, "bio")
+                val availability = extractField(doc, "availability")
+                val mode = extractField(doc, "mode")
+                val subStr = extractField(doc, "subjects")
                 val subjects = subStr.split(",").map { it.trim() }.filter { it.isNotBlank() }
+
                 if (name.isNotBlank() && id.isNotBlank()) {
                     tutors.add(
                         Tutor(
@@ -253,27 +270,24 @@ actual object FirestoreSync {
     private fun parseRequestsFromResponse(json: String): List<TutorRequest> {
         val requests = mutableListOf<TutorRequest>()
         try {
-            val docs = json.split("{\n      \"name\": \"")
+            val docs = json.split("projects/$PROJECT_ID/databases/(default)/documents/requests/")
             for (doc in docs.drop(1)) {
-                val id = doc.substringAfter("\"id\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val studentName = doc.substringAfter("\"studentName\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val tutorId = doc.substringAfter("\"tutorId\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val tutorName = doc.substringAfter("\"tutorName\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val subject = doc.substringAfter("\"subject\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val topic = doc.substringAfter("\"topic\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val details = doc.substringAfter("\"details\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val preferredTime = doc.substringAfter("\"preferredTime\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val statusStr = doc.substringAfter("\"status\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val declineReason = doc.substringAfter("\"declineReason\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val transactionId = doc.substringAfter("\"transactionId\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val createdAtStr = doc.substringAfter("\"createdAt\": {\n          \"integerValue\": \"").substringBefore("\"")
+                val id = extractField(doc, "id").ifBlank { doc.substringBefore("\"") }
+                val studentName = extractField(doc, "studentName")
+                val tutorId = extractField(doc, "tutorId")
+                val tutorName = extractField(doc, "tutorName")
+                val subject = extractField(doc, "subject")
+                val topic = extractField(doc, "topic")
+                val details = extractField(doc, "details")
+                val preferredTime = extractField(doc, "preferredTime")
+                val statusStr = extractField(doc, "status")
+                val declineReason = extractField(doc, "declineReason")
+                val transactionId = extractField(doc, "transactionId")
 
-                val status = runCatching { RequestStatus.valueOf(statusStr) }
+                val status = runCatching { RequestStatus.valueOf(statusStr.trim().uppercase()) }
                     .getOrDefault(RequestStatus.OPEN)
-                val cleanTxn = if (transactionId.startsWith("{") || transactionId == doc) "" else transactionId
-                val createdAt = createdAtStr.toLongOrNull() ?: 0L
 
-                if (id.isNotBlank() && studentName.isNotBlank() && !id.startsWith("{")) {
+                if (id.isNotBlank() && studentName.isNotBlank()) {
                     requests.add(
                         TutorRequest(
                             id = id,
@@ -286,14 +300,19 @@ actual object FirestoreSync {
                             preferredTime = preferredTime,
                             status = status,
                             declineReason = declineReason,
-                            transactionId = cleanTxn,
-                            createdAt = createdAt
+                            transactionId = transactionId
                         )
                     )
                 }
             }
         } catch (_: Exception) {}
         return requests
+    }
+
+    private fun extractField(jsonBlock: String, fieldName: String): String {
+        val pattern = "\"$fieldName\"\\s*:\\s*\\{\\s*\"stringValue\"\\s*:\\s*\"([^\"]*)\""
+        val match = Regex(pattern).find(jsonBlock)
+        return match?.groupValues?.get(1)?.trim() ?: ""
     }
 
     private fun String.jsonEscaped(): String = buildString {

@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import kotlin.system.exitProcess
 
 actual object FirestoreSync {
     private const val PROJECT_ID = "project-peer-tutor-37d06"
@@ -311,6 +312,10 @@ actual object FirestoreSync {
             }
         } catch (_: Exception) {}
         return requests
+    }
+
+    actual fun exitApp() {
+        exitProcess(0)
     }
 
     private fun String.jsonEscaped(): String = buildString {

@@ -11,7 +11,8 @@ class TutorRepositoryImpl(
 ) : TutorRepository {
     override fun getTutors(): List<Tutor> {
         val savedTutors = RecordCodec.decodeRecords(storage.get(KEY_TUTORS), TUTOR_FIELD_COUNT)
-            .map { fields ->
+            .mapNotNull { fields ->
+                if (fields.size < 8) return@mapNotNull null
                 Tutor(
                     id = fields[0],
                     name = fields[1],
@@ -24,9 +25,7 @@ class TutorRepositoryImpl(
                     acceptingRequests = fields.getOrNull(8) != "false"
                 )
             }
-        return defaultTutors + savedTutors.filterNot { saved ->
-            defaultTutors.any { it.id == saved.id }
-        }
+        return savedTutors
     }
 
     override fun saveTutors(tutors: List<Tutor>) {

@@ -180,6 +180,7 @@ class AppState(
         try {
             val remoteTutors = FirestoreSync.fetchRegisteredTutors()
             tutors = remoteTutors
+            tutorRepository.saveTutors(remoteTutors)
         } catch (_: Exception) {}
     }
 
