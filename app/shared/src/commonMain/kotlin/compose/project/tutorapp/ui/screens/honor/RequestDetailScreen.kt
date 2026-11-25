@@ -24,6 +24,7 @@ import compose.project.tutorapp.domain.model.UserRole
 import compose.project.tutorapp.presentation.AppState
 import compose.project.tutorapp.presentation.TutorSort
 import compose.project.tutorapp.ui.components.*
+import kotlin.math.abs
 
 @Composable
 fun RequestDetailScreen(
@@ -35,17 +36,20 @@ fun RequestDetailScreen(
     var declineReason by remember(request.id) { mutableStateOf("") }
     val conflict = state.hasTimeConflict(request)
     PageContent {
+        val otherPersonName = if (state.role == UserRole.TUTOR) request.studentName else request.tutorName
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(request.studentName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(otherPersonName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             StatusBadge(request.status)
         }
         Text("Nicknames only. No student numbers are shown.", style = MaterialTheme.typography.bodySmall)
+        val txnId = if (request.transactionId.isNotBlank()) request.transactionId else "TXN-${abs(request.id.hashCode()).toString(16).uppercase().padStart(8, '0').take(8)}"
         OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DetailLine("Receipt / Transaction ID", txnId)
                 DetailLine("Subject", request.subject)
                 DetailLine("Topic", request.topic)
                 DetailLine("Time", request.preferredTime)

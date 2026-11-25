@@ -45,10 +45,24 @@ fun App() {
         var tutorRequestFilter by remember { mutableStateOf("New") }
         var errorMessage by remember { mutableStateOf("") }
         var isLoggingIn by remember { mutableStateOf(false) }
+        var isRefreshing by remember { mutableStateOf(false) }
         var loginJob by remember { mutableStateOf<Job?>(null) }
         var loginAttemptId by remember { mutableStateOf(0) }
         var confirmationTitle by remember { mutableStateOf("") }
         var confirmationMessage by remember { mutableStateOf<String?>(null) }
+
+        val handleManualRefresh: () -> Unit = {
+            scope.launch {
+                isRefreshing = true
+                try {
+                    state.refreshRemoteTutors()
+                    state.refreshRemoteRequests()
+                } catch (_: Exception) {
+                } finally {
+                    isRefreshing = false
+                }
+            }
+        }
 
         fun navigate(next: AppScreen, addToBackStack: Boolean = true) {
             if (next != screen && addToBackStack) {
@@ -201,10 +215,8 @@ fun App() {
                     loginJob = null
                     isLoggingIn = false
                 },
-                onContinueAsGuest = {
-                    state.start(UserRole.STUDENT, "Guest")
-                    backStack.clear()
-                    navigate(homeScreen(UserRole.STUDENT), addToBackStack = false)
+                onExitApp = {
+                    FirestoreSync.exitApp()
                 }
             )
 
@@ -214,17 +226,40 @@ fun App() {
                 errorMessage = errorMessage,
                 onSelectRole = { role ->
                     handleError {
-                        state.selectRole(role)
-                        backStack.clear()
-                        navigate(homeScreen(role), addToBackStack = false)
+                        if (role == UserRole.TUTOR) {
+                            navigate(AppScreen.TutorQualification)
+                        } else {
+                            state.selectRole(role)
+                            backStack.clear()
+                            navigate(homeScreen(role), addToBackStack = false)
+                        }
                     }
                 }
             )
+
+            is AppScreen.TutorQualification -> AppPage(
+                title = "Tutor qualification",
+                back = { navigateBackTo(AppScreen.Welcome) }
+            ) {
+                TutorQualificationScreen(
+                    state = state,
+                    errorMessage = errorMessage,
+                    onPassed = {
+                        backStack.clear()
+                        navigate(homeScreen(UserRole.TUTOR), addToBackStack = false)
+                    },
+                    onFailed = { reason ->
+                        errorMessage = reason
+                    }
+                )
+            }
 
             is AppScreen.Tutors -> AppPage(
                 title = "Find tutors",
                 selectedTab = "Tutors",
                 tabs = listOf("Tutors", "Requests", "Sessions", "Settings"),
+                isRefreshing = isRefreshing,
+                onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(studentTab(tab)) }
             ) {
                 FindTutorsScreen(
@@ -241,6 +276,7 @@ fun App() {
                 if (tutor == null) {
                     AppPage(
                         "Find tutors", selectedTab = "Tutors", tabs = listOf("Tutors", "Requests", "Sessions", "Settings"),
+                        isRefreshing = isRefreshing, onRefresh = handleManualRefresh,
                         onTab = { navigate(studentTab(it)) }) {
                         EmptyState("Tutor not found", "Go back and choose a tutor from the list.")
                     }
@@ -281,6 +317,8 @@ fun App() {
                 title = "My requests",
                 selectedTab = "Requests",
                 tabs = listOf("Tutors", "Requests", "Sessions", "Settings"),
+                isRefreshing = isRefreshing,
+                onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(studentTab(tab)) }
             ) {
                 MyRequestsScreen(
@@ -307,6 +345,8 @@ fun App() {
                 title = "Settings",
                 selectedTab = "Settings",
                 tabs = if (state.role == UserRole.TUTOR) listOf("Requests", "Sessions", "Profile", "Settings") else listOf("Tutors", "Requests", "Sessions", "Settings"),
+                isRefreshing = isRefreshing,
+                onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(if (state.role == UserRole.TUTOR) tutorTab(tab) else studentTab(tab)) }
             ) {
                 SettingsScreen(
@@ -325,6 +365,8 @@ fun App() {
                 title = "Help requests",
                 selectedTab = "Requests",
                 tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
+                isRefreshing = isRefreshing,
+                onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(tutorTab(tab)) }
             ) {
                 HelpRequestsScreen(
@@ -406,6 +448,8 @@ fun App() {
                 title = "Sessions",
                 selectedTab = "Sessions",
                 tabs = if (state.role == UserRole.TUTOR) listOf("Requests", "Sessions", "Profile", "Settings") else listOf("Tutors", "Requests", "Sessions", "Settings"),
+                isRefreshing = isRefreshing,
+                onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(if (state.role == UserRole.TUTOR) tutorTab(tab) else studentTab(tab)) }
             ) {
                 SessionsScreen(state) { request ->
@@ -418,6 +462,8 @@ fun App() {
                 title = "My tutor profile",
                 selectedTab = "Profile",
                 tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
+                isRefreshing = isRefreshing,
+                onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(tutorTab(tab)) }
             ) {
                 TutorProfileEditScreen(

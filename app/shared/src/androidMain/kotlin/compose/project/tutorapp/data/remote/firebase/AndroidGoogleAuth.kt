@@ -6,10 +6,13 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.OAuthProvider
 import compose.project.tutorapp.domain.validation.AuthValidator
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.GoogleAuthProvider
 import dev.gitlive.firebase.auth.auth
+import kotlinx.coroutines.tasks.await
 
 class AndroidGoogleAuth(private val activity: Activity) {
     suspend fun signInWithGoogle(webClientId: String): Result<AuthUser> {
@@ -41,17 +44,39 @@ class AndroidGoogleAuth(private val activity: Activity) {
                 if (user != null) {
                     val authUser = user.toAuthUser()
                     AuthValidator.validateStudentEmail(authUser.email)
-                    Result.success(authUser)
-                } else {
-                    Result.failure(Exception("Firebase user authentication failed."))
+                    return Result.success(authUser)
                 }
-            } else {
-                Result.failure(Exception("Invalid credential type received."))
             }
-        } catch (e: Exception) {
-            // If sign-in fails or is cancelled, ensure sign out
-            try { Firebase.auth.signOut() } catch (_: Exception) {}
-            Result.failure(e)
+            throw Exception("Credential Manager did not return Google ID token.")
+        } catch (_: Exception) {
+            // Fallback to Google OAuth Web Provider via Firebase Auth (works on all Android devices)
+            try {
+                val provider = OAuthProvider.newBuilder("google.com")
+                    .addCustomParameter("hd", "s.ubaguio.edu")
+                    .build()
+                val firebaseAuth = FirebaseAuth.getInstance()
+                val pendingTask = firebaseAuth.pendingAuthResult
+                val authResult = if (pendingTask != null) {
+                    pendingTask.await()
+                } else {
+                    firebaseAuth.startActivityForSignInWithProvider(activity, provider).await()
+                }
+                val user = authResult.user
+                val email = user?.email
+                AuthValidator.validateStudentEmail(email)
+                val displayName = user?.displayName ?: email?.substringBefore("@")
+                Result.success(
+                    AuthUser(
+                        uid = user?.uid ?: "user",
+                        email = email ?: "",
+                        displayName = displayName,
+                        photoUrl = user?.photoUrl?.toString()
+                    )
+                )
+            } catch (e: Exception) {
+                try { Firebase.auth.signOut() } catch (_: Exception) {}
+                Result.failure(e)
+            }
         }
     }
 }

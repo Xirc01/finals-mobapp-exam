@@ -40,7 +40,7 @@ fun HelpRequestsScreen(
                 else -> request.status in listOf(RequestStatus.COMPLETED, RequestStatus.DECLINED, RequestStatus.CANCELLED)
             }
         }
-    }.sortedByDescending { it.createdAt }
+    }.reversed()
 
     PageContent {
         ChoiceRow(

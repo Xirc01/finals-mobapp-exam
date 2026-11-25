@@ -24,6 +24,7 @@ import compose.project.tutorapp.domain.model.UserRole
 import compose.project.tutorapp.presentation.AppState
 import compose.project.tutorapp.presentation.TutorSort
 import compose.project.tutorapp.ui.components.*
+import kotlin.math.abs
 
 @Composable
 fun SessionsScreen(state: AppState, onSession: (TutorRequest) -> Unit) {
@@ -72,7 +73,27 @@ fun SessionCard(
             }
             val otherPerson = if (state.role == UserRole.TUTOR) request.studentName else request.tutorName
             val mode = state.tutors.firstOrNull { it.id == request.tutorId }?.mode ?: "Online"
-            Text("${request.subject}  ·  $otherPerson  ·  $mode", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val txnId = if (request.transactionId.isNotBlank()) request.transactionId else "TXN-${abs(request.id.hashCode()).toString(16).uppercase().padStart(8, '0').take(8)}"
+            
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("${request.subject}  ·  $otherPerson  ·  $mode", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                ) {
+                    Text(
+                        "Receipt: $txnId",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -7,8 +7,12 @@ actual class GoogleAuthLauncher {
     actual suspend fun signIn(): Result<AuthUser> {
         val context = getAppContext()
         val resourceId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-        val webClientId = if (resourceId != 0) context.getString(resourceId) else ""
-        require(webClientId.isNotBlank()) { "Google Sign-In is not configured for this app." }
+        val webClientId = if (resourceId != 0 && context.getString(resourceId).isNotBlank()) {
+            context.getString(resourceId)
+        } else {
+            FIREBASE_WEB_CLIENT_ID
+        }
+        require(webClientId.isNotBlank()) { "Google Sign-In Web Client ID is missing." }
         val androidGoogleAuth = AndroidGoogleAuth(getCurrentActivity())
         return androidGoogleAuth.signInWithGoogle(webClientId)
     }
