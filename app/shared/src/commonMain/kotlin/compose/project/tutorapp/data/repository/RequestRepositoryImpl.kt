@@ -60,6 +60,14 @@ class RequestRepositoryImpl(private val storage: AppStorage) : RequestRepository
         }
     }
 
+    override fun clearAllRequests() {
+        val previousIds = RecordCodec.decode(storage.get(KEY_REQUEST_IDS).orEmpty()).orEmpty()
+        previousIds.forEach { id ->
+            storage.remove("$KEY_REQUESTS.$id")
+        }
+        storage.remove(KEY_REQUEST_IDS)
+    }
+
     override fun nextRequestId(): String {
         val uniquePart = Random.nextBytes(16).joinToString("") { byte ->
             (byte.toInt() and 0xff).toString(16).padStart(2, '0')

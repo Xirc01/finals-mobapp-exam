@@ -3,6 +3,7 @@ package compose.project.tutorapp.ui.screens.honor
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,6 +18,7 @@ import compose.project.tutorapp.presentation.AppState
 import compose.project.tutorapp.ui.components.*
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun TutorProfileEditScreen(
     state: AppState,
     errorMessage: String,
@@ -24,7 +26,8 @@ fun TutorProfileEditScreen(
     onSignOut: () -> Unit
 ) {
     var bio by remember { mutableStateOf(state.tutorBio) }
-    var subjects by remember { mutableStateOf(state.tutorSubjects.joinToString(", ")) }
+    var newSubjectInput by remember { mutableStateOf("") }
+    var subjectList by remember { mutableStateOf(state.tutorSubjects) }
     var mode by remember { mutableStateOf(state.tutorMode) }
 
     // Parse initial availability into days & time range
@@ -53,8 +56,50 @@ fun TutorProfileEditScreen(
 
         AppField("Short bio (optional)", bio, { bio = it }, minLines = 3, maxLength = 300)
 
-        SectionTitle("Subjects")
-        AppField("Subjects, separated by commas", subjects, { subjects = it }, minLines = 2)
+        SectionTitle("Subjects Taught")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                AppField("Add a subject (e.g.  PROGIT1, DATASG1)", newSubjectInput, { newSubjectInput = it }, singleLine = true)
+            }
+            Button(
+                onClick = {
+                    val clean = newSubjectInput.trim()
+                    if (clean.isNotBlank() && !subjectList.any { it.equals(clean, ignoreCase = true) }) {
+                        subjectList = subjectList + clean
+                        newSubjectInput = ""
+                    }
+                },
+                modifier = Modifier.height(56.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text("+ Add")
+            }
+        }
+
+        if (subjectList.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                subjectList.forEach { sub ->
+                    InputChip(
+                        selected = true,
+                        onClick = { subjectList = subjectList.filterNot { it == sub } },
+                        label = { Text("$sub  ✕", fontWeight = FontWeight.Bold) }
+                    )
+                }
+            }
+        } else {
+            Text(
+                "No subjects added yet. Type a subject above and tap '+ Add'.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         SectionTitle("Available Days")
         Row(
@@ -156,7 +201,7 @@ fun TutorProfileEditScreen(
             onClick = {
                 onSave(
                     bio,
-                    subjects.split(',').map(String::trim).filter(String::isNotEmpty),
+                    subjectList,
                     formattedAvailability,
                     mode
                 )

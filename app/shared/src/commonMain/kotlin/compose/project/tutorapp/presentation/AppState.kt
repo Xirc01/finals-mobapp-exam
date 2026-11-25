@@ -40,7 +40,8 @@ class AppState(
     private val cancelRequest = CancelRequestUseCase(requestRepository)
     private val updateTutorProfileUseCase = UpdateTutorProfileUseCase(tutorRepository)
 
-    var role by mutableStateOf(storage.get(KEY_ROLE)?.let { runCatching { UserRole.valueOf(it) }.getOrNull() })
+    // Session is in-memory; automatically logged out when exiting app
+    var role by mutableStateOf<UserRole?>(null)
         private set
     var name by mutableStateOf(storage.get(KEY_NAME).orEmpty())
         private set
@@ -64,7 +65,7 @@ class AppState(
         private set
     var acceptingRequests by mutableStateOf(storage.get(KEY_ACCEPTING) != "false")
         private set
-    var userEmail by mutableStateOf(storage.get(KEY_EMAIL).orEmpty())
+    var userEmail by mutableStateOf("")
         private set
 
     fun signInWithGoogleEmail(email: String, displayName: String? = null) {
@@ -129,8 +130,14 @@ class AppState(
     fun signOut() {
         role = null
         userEmail = ""
+        requests = emptyList()
+        requestRepository.clearAllRequests()
         storage.remove(KEY_ROLE)
         storage.remove(KEY_EMAIL)
+        storage.remove(KEY_NAME)
+        storage.remove(KEY_BIO)
+        storage.remove(KEY_SUBJECTS)
+        storage.remove(KEY_AVAILABILITY)
     }
 
     fun updateNickname(nickname: String) {
@@ -161,37 +168,28 @@ class AppState(
 
     fun updateTutorProfile(bio: String, subjects: List<String>, availability: String, mode: String) {
         val cleanSubjects = subjects.map(String::trim).filter(String::isNotEmpty).distinct()
-        val effectiveAccepting = acceptingRequests && !availability.trim().equals("Not available", ignoreCase = true)
-        updateTutorProfileUseCase(name, bio, cleanSubjects, availability, mode, effectiveAccepting)
+        updateTutorProfileUseCase(name, bio, cleanSubjects, availability, mode)
         tutorBio = bio.trim()
         tutorSubjects = cleanSubjects
         tutorAvailability = availability.trim().ifBlank { "Message me to find a time" }
         tutorMode = mode
-        acceptingRequests = effectiveAccepting
         storage.put(KEY_BIO, tutorBio)
         storage.put(KEY_SUBJECTS, RecordCodec.encode(cleanSubjects))
         storage.put(KEY_AVAILABILITY, tutorAvailability)
         storage.put(KEY_MODE, mode)
-        storage.put(KEY_ACCEPTING, effectiveAccepting.toString())
         tutors = getTutors()
-        if (userEmail.isNotBlank()) {
-            FirestoreSync.syncTutorProfile(
-                userEmail,
-                name,
-                tutorBio,
-                cleanSubjects,
-                tutorAvailability,
-                tutorMode,
-                effectiveAccepting
-            )
+        val syncKey = userEmail.ifBlank { name }
+        if (syncKey.isNotBlank()) {
+            FirestoreSync.syncTutorProfile(syncKey, name, tutorBio, cleanSubjects, tutorAvailability, tutorMode)
         }
     }
 
-    suspend fun refreshRemoteTutors(): Boolean = try {
-        tutors = FirestoreSync.fetchRegisteredTutors()
-        true
-    } catch (_: Exception) {
-        false
+    suspend fun refreshRemoteTutors() {
+        try {
+            val remoteTutors = FirestoreSync.fetchRegisteredTutors()
+            tutors = remoteTutors
+            tutorRepository.saveTutors(remoteTutors)
+        } catch (_: Exception) {}
     }
 
     suspend fun refreshRemoteRequests() {
@@ -204,26 +202,6 @@ class AppState(
     fun updateAcceptingRequests(accepting: Boolean) {
         acceptingRequests = accepting
         storage.put(KEY_ACCEPTING, accepting.toString())
-        val selfDocId = userEmail.trim().lowercase().replace(".", "_")
-        tutors = tutors.map {
-            if (it.id == SELF_TUTOR_ID || (selfDocId.isNotBlank() && it.id.equals(selfDocId, ignoreCase = true))) {
-                it.copy(acceptingRequests = accepting)
-            } else {
-                it
-            }
-        }
-        tutorRepository.saveTutors(tutors)
-        if (userEmail.isNotBlank() && role == UserRole.TUTOR) {
-            FirestoreSync.syncTutorProfile(
-                email = userEmail,
-                name = name,
-                bio = tutorBio.ifBlank { "Registered Peer Tutor at UB." },
-                subjects = tutorSubjects.ifEmpty { listOf("Mathematics", "Physics", "Computer Science") },
-                availability = tutorAvailability.ifBlank { "Mon, Wed, Fri · 9:00 AM - 5:00 PM" },
-                mode = tutorMode.ifBlank { "Both" },
-                acceptingRequests = accepting
-            )
-        }
     }
 
     fun updateTheme(dark: Boolean) {
@@ -244,10 +222,9 @@ class AppState(
         date: String,
         time: String
     ): String {
-        val latestTutor = tutors.firstOrNull { it.id.equals(tutor.id, ignoreCase = true) } ?: tutor
         val request = submitRequestUseCase(
             studentName = name,
-            tutor = latestTutor,
+            tutor = tutor,
             acceptingRequests = acceptingRequests,
             subject = subject,
             topic = topic,

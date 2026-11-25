@@ -6,4 +6,5 @@ interface RequestRepository {
     fun getRequests(): List<TutorRequest>
     fun saveRequests(requests: List<TutorRequest>)
     fun nextRequestId(): String
+    fun clearAllRequests()
 }
