@@ -22,7 +22,13 @@ fun RequestHelpScreen(
     errorMessage: String,
     onSubmit: (String, String, String, String, String) -> Unit
 ) {
-    var subject by remember(tutor.id) { mutableStateOf(tutor.subjects.firstOrNull().orEmpty()) }
+    val tutorSubjects = remember(tutor.id, tutor.subjects) {
+        tutor.subjects.map(String::trim).filter(String::isNotEmpty).distinct()
+    }
+
+    var subject by remember(tutor.id, tutorSubjects) {
+        mutableStateOf(tutorSubjects.firstOrNull().orEmpty())
+    }
     var topic by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
     var time by remember { mutableStateOf("") }
@@ -42,7 +48,25 @@ fun RequestHelpScreen(
 
     PageContent {
         InfoPanel("Requesting help from ${tutor.name}", "Complete the details below so your tutor can prepare.")
-        FilterDropdown("Subject", subject, tutor.subjects) { subject = it }
+
+        SectionTitle("Select Subject")
+        if (tutorSubjects.isNotEmpty()) {
+            ChoiceRow(
+                choices = tutorSubjects,
+                selected = subject,
+                labels = tutorSubjects.associateWith { it }
+            ) { selected ->
+                subject = selected
+            }
+        } else {
+            Text(
+                "This tutor hasn't listed specific subjects yet. Enter the subject below:",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            AppField("Subject (e.g. AI Prompting, Mathematics)", subject, { subject = it }, singleLine = true)
+        }
+
         AppField("Topic (what do you need help with?)", topic, { topic = it }, singleLine = true, maxLength = 120)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(

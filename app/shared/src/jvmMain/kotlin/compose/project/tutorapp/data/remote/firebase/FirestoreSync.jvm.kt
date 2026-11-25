@@ -101,7 +101,8 @@ actual object FirestoreSync {
                 val json = connUsers.inputStream.bufferedReader().use { it.readText() }
                 connUsers.disconnect()
                 parseUsersWithDetails(json).first.forEach { tutor ->
-                    userTutorsMap[tutor.name.trim().lowercase()] = tutor
+                    val key = if (tutor.id.isNotBlank()) tutor.id.lowercase() else tutor.name.lowercase()
+                    userTutorsMap[key] = tutor
                 }
             } else {
                 connUsers.disconnect()
@@ -116,17 +117,25 @@ actual object FirestoreSync {
                 connTutors.disconnect()
                 val tutorsFromCollection = parseTutorsFromResponse(json)
                 for (detailedTutor in tutorsFromCollection) {
-                    val key = detailedTutor.name.trim().lowercase()
-                    val existing = userTutorsMap[key]
-                    if (existing != null) {
-                        userTutorsMap[key] = existing.copy(
-                            subjects = if (detailedTutor.subjects.isNotEmpty()) detailedTutor.subjects else existing.subjects,
-                            bio = detailedTutor.bio.ifBlank { existing.bio },
-                            availability = detailedTutor.availability.ifBlank { existing.availability },
-                            mode = detailedTutor.mode.ifBlank { existing.mode }
+                    val keyById = detailedTutor.id.trim().lowercase()
+                    val keyByName = detailedTutor.name.trim().lowercase()
+                    
+                    val existingKey = when {
+                        userTutorsMap.containsKey(keyById) -> keyById
+                        userTutorsMap.containsKey(keyByName) -> keyByName
+                        else -> null
+                    }
+
+                    if (existingKey != null) {
+                        val base = userTutorsMap[existingKey]!!
+                        userTutorsMap[existingKey] = base.copy(
+                            subjects = if (detailedTutor.subjects.isNotEmpty()) detailedTutor.subjects else base.subjects,
+                            bio = detailedTutor.bio.ifBlank { base.bio },
+                            availability = detailedTutor.availability.ifBlank { base.availability },
+                            mode = detailedTutor.mode.ifBlank { base.mode }
                         )
                     } else if (detailedTutor.name.isNotBlank()) {
-                        userTutorsMap[key] = detailedTutor
+                        userTutorsMap[keyById.ifBlank { keyByName }] = detailedTutor
                     }
                 }
             } else {

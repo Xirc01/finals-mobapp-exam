@@ -130,8 +130,14 @@ class AppState(
     fun signOut() {
         role = null
         userEmail = ""
+        requests = emptyList()
+        requestRepository.clearAllRequests()
         storage.remove(KEY_ROLE)
         storage.remove(KEY_EMAIL)
+        storage.remove(KEY_NAME)
+        storage.remove(KEY_BIO)
+        storage.remove(KEY_SUBJECTS)
+        storage.remove(KEY_AVAILABILITY)
     }
 
     fun updateNickname(nickname: String) {
