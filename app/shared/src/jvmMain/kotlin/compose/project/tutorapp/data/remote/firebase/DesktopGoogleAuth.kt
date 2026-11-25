@@ -20,7 +20,7 @@ import kotlin.coroutines.resume
 
 class DesktopGoogleAuth {
     companion object {
-        const val WEB_CLIENT_ID = "798758410530-upeho7etak6dshcta06fato09d513u8t.apps.googleusercontent.com"
+        const val WEB_CLIENT_ID = "639061772915-6d99scgmo9prdpbgrqc6j5d7dc9b7v25.apps.googleusercontent.com"
     }
 
     suspend fun signInWithBrowser(): Result<AuthUser> = withContext(Dispatchers.IO) {

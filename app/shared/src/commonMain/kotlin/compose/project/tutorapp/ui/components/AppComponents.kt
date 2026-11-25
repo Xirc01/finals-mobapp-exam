@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.TutorRequest
+import kotlin.math.abs
 
 @Composable
 fun PageContent(content: @Composable ColumnScope.() -> Unit) {
@@ -64,8 +65,28 @@ fun RequestCard(
             }
             Text(request.subject, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(request.topic, style = MaterialTheme.typography.bodyMedium)
-            if (request.preferredTime.isNotBlank()) {
-                Text(request.preferredTime, style = MaterialTheme.typography.bodySmall)
+            
+            val txnId = if (request.transactionId.isNotBlank()) request.transactionId else "TXN-${abs(request.id.hashCode()).toString(16).uppercase().padStart(8, '0').take(8)}"
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (request.preferredTime.isNotBlank()) {
+                    Text(request.preferredTime, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                ) {
+                    Text(
+                        "Receipt ID: $txnId",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             actions()
         }
@@ -143,6 +164,13 @@ fun AppField(
         singleLine = singleLine,
         minLines = minLines,
         shape = RoundedCornerShape(16.dp),
+        trailingIcon = if (value.isNotBlank()) {
+            {
+                IconButton(onClick = { onValueChange("") }) {
+                    Text("✕", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        } else null,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = MaterialTheme.colorScheme.primary,
             unfocusedBorderColor = MaterialTheme.colorScheme.outline

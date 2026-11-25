@@ -179,13 +179,7 @@ class AppState(
     suspend fun refreshRemoteTutors() {
         try {
             val remoteTutors = FirestoreSync.fetchRegisteredTutors()
-            val localTutors = getTutors()
-            val seeders = localTutors.filter { it.id.startsWith("tutor-") }
-            if (remoteTutors.isNotEmpty()) {
-                tutors = seeders + remoteTutors
-            } else {
-                tutors = seeders
-            }
+            tutors = remoteTutors
         } catch (_: Exception) {}
     }
 
@@ -229,7 +223,8 @@ class AppState(
             date = date,
             time = time
         )
-        requests = requestRepository.getRequests()
+        requests = listOf(request) + requests.filterNot { it.id == request.id }
+        requestRepository.saveRequests(requests)
         FirestoreSync.syncRequest(request)
         return request.id
     }
@@ -261,6 +256,8 @@ class AppState(
                         request.studentName.equals(userEmail, ignoreCase = true)
                 UserRole.TUTOR ->
                     request.tutorName.equals(name, ignoreCase = true) ||
+                        request.tutorName.equals(userEmail, ignoreCase = true) ||
+                        request.tutorId.equals(name, ignoreCase = true) ||
                         request.tutorId.equals(userEmail.trim().lowercase().replace(".", "_"), ignoreCase = true)
                 null -> false
             }
@@ -270,8 +267,9 @@ class AppState(
             val local = localById[remote.id] ?: return@map remote
             remote.copy(status = mergeRequestStatus(local.status, remote.status))
         }
-        val remoteById = mergedRemoteRequests.associateBy { it.id }
-        requests = requests.filterNot { it.id in remoteById } + mergedRemoteRequests
+        val newRequests = mergedRemoteRequests + requests.filterNot { local -> mergedRemoteRequests.any { it.id == local.id } }
+        requests = newRequests
+        requestRepository.saveRequests(newRequests)
     }
 
     private fun mergeRequestStatus(local: RequestStatus, remote: RequestStatus): RequestStatus =

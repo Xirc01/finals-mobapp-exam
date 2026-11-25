@@ -12,4 +12,5 @@ expect object FirestoreSync {
     suspend fun checkUserExists(email: String): Boolean
     suspend fun fetchRegisteredTutors(): List<Tutor>
     suspend fun fetchRequestsFromFirestore(): List<TutorRequest>
+    fun exitApp()
 }

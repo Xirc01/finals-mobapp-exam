@@ -3,6 +3,7 @@ package compose.project.tutorapp.ui.navigation
 sealed interface AppScreen {
     data object Login : AppScreen
     data object Welcome : AppScreen
+    data object TutorQualification : AppScreen
     data object Tutors : AppScreen
     data object TutorProfile : AppScreen
     data object RequestHelp : AppScreen

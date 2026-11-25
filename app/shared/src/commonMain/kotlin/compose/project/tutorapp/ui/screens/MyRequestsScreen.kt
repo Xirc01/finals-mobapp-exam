@@ -33,7 +33,7 @@ fun MyRequestsScreen(
             }
             else -> true
         }
-    }.reversed()
+    }
     var reminderStates by remember(myRequests) {
         mutableStateOf(myRequests.associate { it.id to state.reminderEnabled(it.id) })
     }

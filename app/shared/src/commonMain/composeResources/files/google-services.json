@@ -12,7 +12,20 @@
           "package_name": "com.mobapp.tutor"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "639061772915-oj8rfl5lh4vd24i5vg3cvuuffpv444av.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mobapp.tutor",
+            "certificate_hash": "8016e1b1a9eaf8e15ee8379e129dba0260a1b99f"
+          }
+        },
+        {
+          "client_id": "639061772915-7qvi9d9ans4j06du3ic70rqrcigficd2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCquOLfDu5OlYyglKUbKuph8Qn0mBhmmGw"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "639061772915-6d99scgmo9prdpbgrqc6j5d7dc9b7v25.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

@@ -27,7 +27,7 @@ fun LoginScreen(
     isLoading: Boolean = false,
     onGoogleSignInClick: () -> Unit = {},
     onCancelGoogleSignIn: () -> Unit = {},
-    onContinueAsGuest: () -> Unit = {}
+    onExitApp: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -200,40 +200,16 @@ fun LoginScreen(
                     ErrorText(errorMessage)
                 }
 
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(24.dp))
 
-                // Or Divider
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                TextButton(
+                    onClick = onExitApp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    )
-                    Text(
-                        text = "OR",
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    )
+                    Text("← Exit Application", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 Spacer(Modifier.height(28.dp))
-
-                OutlinedButton(
-                    onClick = onContinueAsGuest,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(24.dp)
-                ) {
-                    Text("Continue as guest")
-                }
-
-                Spacer(Modifier.height(36.dp))
 
                 // Footer note
                 Text(
