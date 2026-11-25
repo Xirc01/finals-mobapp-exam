@@ -40,7 +40,8 @@ class AppState(
     private val cancelRequest = CancelRequestUseCase(requestRepository)
     private val updateTutorProfileUseCase = UpdateTutorProfileUseCase(tutorRepository)
 
-    var role by mutableStateOf(storage.get(KEY_ROLE)?.let { runCatching { UserRole.valueOf(it) }.getOrNull() })
+    // Session is in-memory; automatically logged out when exiting app
+    var role by mutableStateOf<UserRole?>(null)
         private set
     var name by mutableStateOf(storage.get(KEY_NAME).orEmpty())
         private set
@@ -64,7 +65,7 @@ class AppState(
         private set
     var acceptingRequests by mutableStateOf(storage.get(KEY_ACCEPTING) != "false")
         private set
-    var userEmail by mutableStateOf(storage.get(KEY_EMAIL).orEmpty())
+    var userEmail by mutableStateOf("")
         private set
 
     fun signInWithGoogleEmail(email: String, displayName: String? = null) {

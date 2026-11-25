@@ -90,25 +90,24 @@ actual object FirestoreSync {
     }
 
     actual suspend fun fetchRegisteredTutors(): List<Tutor> = withContext(Dispatchers.IO) {
-        val resultTutors = mutableListOf<Tutor>()
-        val activeUserIds = mutableSetOf<String>()
-        val activeUserNames = mutableSetOf<String>()
+        val userTutorsMap = mutableMapOf<String, Tutor>()
 
         try {
+            // 1. Fetch active users with role == TUTOR from users collection
             val usersUrl = URI.create("$BASE_URL/users?key=$API_KEY").toURL()
             val connUsers = usersUrl.openConnection() as HttpURLConnection
             connUsers.requestMethod = "GET"
             if (connUsers.responseCode == 200) {
                 val json = connUsers.inputStream.bufferedReader().use { it.readText() }
                 connUsers.disconnect()
-                val (tutorsFromUsers, ids, names) = parseUsersWithDetails(json)
-                resultTutors.addAll(tutorsFromUsers)
-                activeUserIds.addAll(ids)
-                activeUserNames.addAll(names)
+                parseUsersWithDetails(json).first.forEach { tutor ->
+                    userTutorsMap[tutor.name.trim().lowercase()] = tutor
+                }
             } else {
                 connUsers.disconnect()
             }
 
+            // 2. Enrich with saved tutor profiles from tutors collection
             val tutorsUrl = URI.create("$BASE_URL/tutors?key=$API_KEY").toURL()
             val connTutors = tutorsUrl.openConnection() as HttpURLConnection
             connTutors.requestMethod = "GET"
@@ -116,16 +115,25 @@ actual object FirestoreSync {
                 val json = connTutors.inputStream.bufferedReader().use { it.readText() }
                 connTutors.disconnect()
                 val tutorsFromCollection = parseTutorsFromResponse(json)
-                val activeTutorsFromCollection = tutorsFromCollection.filter { tutor ->
-                    activeUserIds.contains(tutor.id.lowercase()) ||
-                    activeUserNames.any { it.equals(tutor.name, ignoreCase = true) }
+                for (detailedTutor in tutorsFromCollection) {
+                    val key = detailedTutor.name.trim().lowercase()
+                    val existing = userTutorsMap[key]
+                    if (existing != null) {
+                        userTutorsMap[key] = existing.copy(
+                            subjects = if (detailedTutor.subjects.isNotEmpty()) detailedTutor.subjects else existing.subjects,
+                            bio = detailedTutor.bio.ifBlank { existing.bio },
+                            availability = detailedTutor.availability.ifBlank { existing.availability },
+                            mode = detailedTutor.mode.ifBlank { existing.mode }
+                        )
+                    } else if (detailedTutor.name.isNotBlank()) {
+                        userTutorsMap[key] = detailedTutor
+                    }
                 }
-                resultTutors.addAll(activeTutorsFromCollection)
             } else {
                 connTutors.disconnect()
             }
         } catch (_: Exception) {}
-        resultTutors.distinctBy { it.name.lowercase() }
+        userTutorsMap.values.toList()
     }
 
     actual suspend fun fetchRequestsFromFirestore(): List<TutorRequest> = withContext(Dispatchers.IO) {
@@ -320,7 +328,7 @@ actual object FirestoreSync {
                 '\\' -> append("\\\\")
                 '\b' -> append("\\b")
                 '\u000C' -> append("\\f")
-                '\n' -> append("\\n")
+                '\n' -> append("\\r")
                 '\r' -> append("\\r")
                 '\t' -> append("\\t")
                 else -> if (character < ' ') {
