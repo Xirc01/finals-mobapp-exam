@@ -64,10 +64,11 @@ actual object FirestoreSync {
         availability: String,
         mode: String
     ) {
-        if (email.isBlank()) return
+        val cleanKey = email.ifBlank { name }.trim()
+        if (cleanKey.isBlank()) return
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val docId = email.trim().lowercase().replace(".", "_")
+                val docId = cleanKey.lowercase().replace(".", "_").replace(" ", "_")
                 val url = URI.create("$BASE_URL/tutors/$docId?key=$API_KEY").toURL()
                 val jsonBody = """
                     {
@@ -90,7 +91,7 @@ actual object FirestoreSync {
     }
 
     actual suspend fun fetchRegisteredTutors(): List<Tutor> = withContext(Dispatchers.IO) {
-        val userTutorsMap = mutableMapOf<String, Tutor>()
+        val tutorsList = mutableListOf<Tutor>()
 
         try {
             // 1. Fetch active users with role == TUTOR from users collection
@@ -100,15 +101,12 @@ actual object FirestoreSync {
             if (connUsers.responseCode == 200) {
                 val json = connUsers.inputStream.bufferedReader().use { it.readText() }
                 connUsers.disconnect()
-                parseUsersWithDetails(json).first.forEach { tutor ->
-                    if (tutor.id.isNotBlank()) userTutorsMap[tutor.id.lowercase()] = tutor
-                    if (tutor.name.isNotBlank()) userTutorsMap[tutor.name.lowercase()] = tutor
-                }
+                tutorsList.addAll(parseUsersWithDetails(json).first)
             } else {
                 connUsers.disconnect()
             }
 
-            // 2. Enrich with saved tutor profiles from tutors collection
+            // 2. Fetch detailed profiles from tutors collection
             val tutorsUrl = URI.create("$BASE_URL/tutors?key=$API_KEY").toURL()
             val connTutors = tutorsUrl.openConnection() as HttpURLConnection
             connTutors.requestMethod = "GET"
@@ -116,30 +114,29 @@ actual object FirestoreSync {
                 val json = connTutors.inputStream.bufferedReader().use { it.readText() }
                 connTutors.disconnect()
                 val tutorsFromCollection = parseTutorsFromResponse(json)
-                for (detailedTutor in tutorsFromCollection) {
-                    val keyById = detailedTutor.id.trim().lowercase()
-                    val keyByName = detailedTutor.name.trim().lowercase()
-                    
-                    val existing = userTutorsMap[keyById] ?: userTutorsMap[keyByName]
-
-                    if (existing != null) {
-                        val enriched = existing.copy(
-                            subjects = if (detailedTutor.subjects.isNotEmpty()) detailedTutor.subjects else existing.subjects,
-                            bio = detailedTutor.bio.ifBlank { existing.bio },
-                            availability = detailedTutor.availability.ifBlank { existing.availability },
-                            mode = detailedTutor.mode.ifBlank { existing.mode }
-                        )
-                        userTutorsMap[existing.id.lowercase()] = enriched
-                        userTutorsMap[existing.name.lowercase()] = enriched
-                    } else if (detailedTutor.name.isNotBlank()) {
-                        userTutorsMap[keyById.ifBlank { keyByName }] = detailedTutor
-                    }
-                }
+                tutorsList.addAll(tutorsFromCollection)
             } else {
                 connTutors.disconnect()
             }
         } catch (_: Exception) {}
-        userTutorsMap.values.distinctBy { it.name.lowercase() }
+
+        // Merge entries so detailed subjects from tutors collection overwrite base entries
+        val mergedMap = mutableMapOf<String, Tutor>()
+        for (tutor in tutorsList) {
+            val key = tutor.name.trim().lowercase()
+            val existing = mergedMap[key]
+            if (existing == null) {
+                mergedMap[key] = tutor
+            } else {
+                mergedMap[key] = existing.copy(
+                    subjects = if (tutor.subjects.isNotEmpty()) tutor.subjects else existing.subjects,
+                    bio = tutor.bio.ifBlank { existing.bio },
+                    availability = tutor.availability.ifBlank { existing.availability },
+                    mode = tutor.mode.ifBlank { existing.mode }
+                )
+            }
+        }
+        mergedMap.values.toList()
     }
 
     actual suspend fun fetchRequestsFromFirestore(): List<TutorRequest> = withContext(Dispatchers.IO) {

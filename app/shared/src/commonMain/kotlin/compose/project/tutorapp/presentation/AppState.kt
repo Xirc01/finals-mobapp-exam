@@ -178,8 +178,9 @@ class AppState(
         storage.put(KEY_AVAILABILITY, tutorAvailability)
         storage.put(KEY_MODE, mode)
         tutors = getTutors()
-        if (userEmail.isNotBlank()) {
-            FirestoreSync.syncTutorProfile(userEmail, name, tutorBio, cleanSubjects, tutorAvailability, tutorMode)
+        val syncKey = userEmail.ifBlank { name }
+        if (syncKey.isNotBlank()) {
+            FirestoreSync.syncTutorProfile(syncKey, name, tutorBio, cleanSubjects, tutorAvailability, tutorMode)
         }
     }
 
