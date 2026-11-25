@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import kotlin.system.exitProcess
 
 actual object FirestoreSync {
     private const val PROJECT_ID = "project-peer-tutor-37d06"
@@ -152,7 +153,8 @@ actual object FirestoreSync {
                         "preferredTime": { "stringValue": "${request.preferredTime.jsonEscaped()}" },
                         "status": { "stringValue": "${request.status.name.jsonEscaped()}" },
                         "declineReason": { "stringValue": "${request.declineReason.jsonEscaped()}" },
-                        "transactionId": { "stringValue": "${request.transactionId.jsonEscaped()}" }
+                        "transactionId": { "stringValue": "${request.transactionId.jsonEscaped()}" },
+                        "createdAt": { "integerValue": "${request.createdAt}" }
                       }
                     }
                 """.trimIndent()
@@ -164,6 +166,10 @@ actual object FirestoreSync {
     }
 
     actual fun observeStudentRequests(studentName: String): Flow<List<TutorRequest>> = emptyFlow()
+
+    actual fun exitApp() {
+        exitProcess(0)
+    }
 
     private fun sendHttpRequest(url: URL, jsonBody: String, method: String = "POST") {
         val conn = url.openConnection() as HttpURLConnection
@@ -193,7 +199,6 @@ actual object FirestoreSync {
                     val email = doc.substringAfter("\"email\": {\n          \"stringValue\": \"").substringBefore("\"")
                     val name = doc.substringAfter("\"displayName\": {\n          \"stringValue\": \"").substringBefore("\"")
                     val docId = email.trim().lowercase().replace(".", "_")
-                    
                     if (name.isNotBlank() && !name.startsWith("{")) {
                         tutors.add(
                             Tutor(
@@ -226,7 +231,6 @@ actual object FirestoreSync {
                 val mode = doc.substringAfter("\"mode\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val subStr = doc.substringAfter("\"subjects\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val subjects = subStr.split(",").map { it.trim() }.filter { it.isNotBlank() }
-
                 if (name.isNotBlank() && id.isNotBlank()) {
                     tutors.add(
                         Tutor(
@@ -262,11 +266,12 @@ actual object FirestoreSync {
                 val statusStr = doc.substringAfter("\"status\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val declineReason = doc.substringAfter("\"declineReason\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val transactionId = doc.substringAfter("\"transactionId\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val createdAtStr = doc.substringAfter("\"createdAt\": {\n          \"integerValue\": \"").substringBefore("\"")
 
                 val status = runCatching { RequestStatus.valueOf(statusStr) }
                     .getOrDefault(RequestStatus.OPEN)
-
                 val cleanTxn = if (transactionId.startsWith("{") || transactionId == doc) "" else transactionId
+                val createdAt = createdAtStr.toLongOrNull() ?: 0L
 
                 if (id.isNotBlank() && studentName.isNotBlank() && !id.startsWith("{")) {
                     requests.add(
@@ -281,7 +286,8 @@ actual object FirestoreSync {
                             preferredTime = preferredTime,
                             status = status,
                             declineReason = declineReason,
-                            transactionId = cleanTxn
+                            transactionId = cleanTxn,
+                            createdAt = createdAt
                         )
                     )
                 }

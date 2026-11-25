@@ -20,7 +20,8 @@ class TutorRepositoryImpl(
                     rating = fields[4],
                     bio = fields[5],
                     availability = fields[6],
-                    mode = fields[7]
+                    mode = fields[7],
+                    acceptingRequests = fields.getOrNull(8) != "false"
                 )
             }
         return defaultTutors + savedTutors.filterNot { saved ->
@@ -38,13 +39,14 @@ class TutorRepositoryImpl(
                 tutor.rating,
                 tutor.bio,
                 tutor.availability,
-                tutor.mode
+                tutor.mode,
+                tutor.acceptingRequests.toString()
             )
         }))
     }
 
     private companion object {
         const val KEY_TUTORS = "tutors"
-        const val TUTOR_FIELD_COUNT = 8
+        const val TUTOR_FIELD_COUNT = 9
     }
 }

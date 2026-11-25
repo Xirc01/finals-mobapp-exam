@@ -8,5 +8,6 @@ data class Tutor(
     val rating: String,
     val bio: String,
     val availability: String,
-    val mode: String
+    val mode: String,
+    val acceptingRequests: Boolean = true
 )
