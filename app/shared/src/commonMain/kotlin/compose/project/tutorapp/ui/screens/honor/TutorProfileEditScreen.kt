@@ -31,8 +31,13 @@ fun TutorProfileEditScreen(
     val allDays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     val initialAvailability = state.tutorAvailability.ifBlank { "Mon, Wed, Fri · 9:00 AM - 5:00 PM" }
     val initialDays = allDays.filter { initialAvailability.contains(it, ignoreCase = true) }.toSet()
-    
-    var selectedDays by remember { mutableStateOf(if (initialDays.isEmpty()) setOf("Mon", "Wed", "Fri") else initialDays) }
+    val defaultDays = if (state.tutorAvailability.isBlank() && initialDays.isEmpty()) {
+        setOf("Mon", "Wed", "Fri")
+    } else {
+        initialDays
+    }
+
+    var selectedDays by remember { mutableStateOf(defaultDays) }
     var startTime by remember { mutableStateOf("9:00 AM") }
     var endTime by remember { mutableStateOf("5:00 PM") }
 
@@ -134,7 +139,14 @@ fun TutorProfileEditScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Accepting requests", fontWeight = FontWeight.SemiBold)
+            Column(Modifier.weight(1f)) {
+                Text("Accepting requests", fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (state.acceptingRequests) "Students can send you requests" else "Disabled — students cannot send requests",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.acceptingRequests) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                )
+            }
             Switch(checked = state.acceptingRequests, onCheckedChange = state::updateAcceptingRequests)
         }
 

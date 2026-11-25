@@ -10,11 +10,12 @@ class UpdateTutorProfileUseCase(private val repository: TutorRepository) {
         bio: String,
         subjects: List<String>,
         availability: String,
-        mode: String
+        mode: String,
+        acceptingRequests: Boolean = true
     ) {
         val cleanSubjects = subjects.map(String::trim).filter(String::isNotEmpty).distinct()
         val cleanAvailability = availability.trim().ifBlank { "Message me to find a time" }
-        RequestValidator.validateTutorProfile(cleanSubjects, cleanAvailability)
+        RequestValidator.validateTutorProfile(cleanSubjects, cleanAvailability, acceptingRequests)
         val tutor = Tutor(
             id = SELF_TUTOR_ID,
             name = name,
@@ -23,7 +24,8 @@ class UpdateTutorProfileUseCase(private val repository: TutorRepository) {
             rating = "Honor Society",
             bio = bio.trim().ifBlank { "Ready to help classmates reach their goals." },
             availability = cleanAvailability,
-            mode = mode
+            mode = mode,
+            acceptingRequests = acceptingRequests
         )
         repository.saveTutors(repository.getTutors().filterNot { it.id == SELF_TUTOR_ID } + tutor)
     }

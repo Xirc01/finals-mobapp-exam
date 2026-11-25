@@ -40,7 +40,6 @@ actual object FirestoreSync {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val docId = email.trim().lowercase().replace(".", "_")
-                val url = URI.create("$BASE_URL:commit?key=$API_KEY").toURL()
                 val jsonBody = """
                     {
                       "writes": [{
@@ -58,7 +57,7 @@ actual object FirestoreSync {
                       }]
                     }
                 """.trimIndent()
-                sendHttpRequest(url, jsonBody)
+                sendHttpRequest(URI.create("$BASE_URL:commit?key=$API_KEY").toURL(), jsonBody)
             } catch (e: Exception) {
                 println("FIRESTORE_USER_SYNC_ERROR: ${e.message}")
             }
@@ -71,27 +70,35 @@ actual object FirestoreSync {
         bio: String,
         subjects: List<String>,
         availability: String,
-        mode: String
+        mode: String,
+        acceptingRequests: Boolean
     ) {
         if (email.isBlank()) return
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val docId = email.trim().lowercase().replace(".", "_")
-                val url = URI.create("$BASE_URL/tutors?documentId=$docId&key=$API_KEY").toURL()
+                val documentName =
+                    "projects/$PROJECT_ID/databases/(default)/documents/tutors/${docId.jsonEscaped()}"
                 val jsonBody = """
                     {
-                      "fields": {
-                        "id": { "stringValue": "$docId" },
-                        "email": { "stringValue": "$email" },
-                        "name": { "stringValue": "$name" },
-                        "bio": { "stringValue": "$bio" },
-                        "availability": { "stringValue": "$availability" },
-                        "mode": { "stringValue": "$mode" },
-                        "subjects": { "stringValue": "${subjects.joinToString(", ")}" }
-                      }
+                      "writes": [{
+                        "update": {
+                          "name": "$documentName",
+                          "fields": {
+                            "id": { "stringValue": "${docId.jsonEscaped()}" },
+                            "email": { "stringValue": "${email.jsonEscaped()}" },
+                            "name": { "stringValue": "${name.jsonEscaped()}" },
+                            "bio": { "stringValue": "${bio.jsonEscaped()}" },
+                            "availability": { "stringValue": "${availability.jsonEscaped()}" },
+                            "mode": { "stringValue": "${mode.jsonEscaped()}" },
+                            "subjects": { "stringValue": "${subjects.joinToString(", ").jsonEscaped()}" },
+                            "acceptingRequests": { "booleanValue": $acceptingRequests }
+                          }
+                        }
+                      }]
                     }
                 """.trimIndent()
-                sendHttpRequest(url, jsonBody)
+                sendHttpRequest(URI.create("$BASE_URL:commit?key=$API_KEY").toURL(), jsonBody)
             } catch (e: Exception) {
                 println("FIRESTORE_TUTOR_SYNC_ERROR: ${e.message}")
             }
@@ -161,14 +168,16 @@ actual object FirestoreSync {
                     "details" to request.details,
                     "preferredTime" to request.preferredTime,
                     "status" to request.status.name,
-                    "declineReason" to request.declineReason
+                    "declineReason" to request.declineReason,
+                    "transactionId" to request.transactionId
                 )
                 val encodedFields = fields.entries.joinToString(",") { (key, value) ->
                     "\"${key.jsonEscaped()}\":{\"stringValue\":\"${value.jsonEscaped()}\"}"
                 }
+                val createdAtField = "\"createdAt\":{\"integerValue\":\"${request.createdAt}\"}"
                 val documentName =
                     "projects/$PROJECT_ID/databases/(default)/documents/requests/${request.id.jsonEscaped()}"
-                val jsonBody = """{"writes":[{"update":{"name":"$documentName","fields":{$encodedFields}}}]}"""
+                val jsonBody = """{"writes":[{"update":{"name":"$documentName","fields":{$encodedFields,$createdAtField}}}]}"""
                 sendHttpRequest(URI.create("$BASE_URL:commit?key=$API_KEY").toURL(), jsonBody)
             } catch (e: Exception) {
                 println("FIRESTORE_REQUEST_SYNC_ERROR: ${e.message}")
@@ -192,10 +201,13 @@ actual object FirestoreSync {
                         details = document.get("details"),
                         preferredTime = document.get("preferredTime"),
                         status = RequestStatus.valueOf(document.get("status")),
-                        declineReason = document.get("declineReason")
+                        declineReason = document.get("declineReason"),
+                        createdAt = runCatching { document.get<Long>("createdAt") }.getOrDefault(0L)
                     )
                 }
             }
+
+    actual fun exitApp() {}
 
     private fun sendHttpRequest(url: URL, jsonBody: String) {
         val conn = url.openConnection() as HttpURLConnection
@@ -252,6 +264,12 @@ actual object FirestoreSync {
                 val availability = doc.substringAfter("\"availability\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val mode = doc.substringAfter("\"mode\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val subStr = doc.substringAfter("\"subjects\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val acceptingStr = doc.substringAfter("\"acceptingRequests\": {\n          \"booleanValue\": ", "")
+                    .substringBefore("\n")
+                    .substringBefore(",")
+                    .substringBefore("}")
+                    .trim()
+                val acceptingRequests = acceptingStr != "false"
                 val subjects = subStr.split(",").map { it.trim() }.filter { it.isNotBlank() }
 
                 if (name.isNotBlank() && id.isNotBlank()) {
@@ -264,7 +282,8 @@ actual object FirestoreSync {
                             rating = "5.0",
                             bio = bio.ifBlank { "Registered Peer Tutor at UB." },
                             availability = availability.ifBlank { "Mon, Wed, Fri · 9:00 AM - 5:00 PM" },
-                            mode = mode.ifBlank { "Both" }
+                            mode = mode.ifBlank { "Both" },
+                            acceptingRequests = acceptingRequests
                         )
                     )
                 }
@@ -288,9 +307,12 @@ actual object FirestoreSync {
                 val preferredTime = doc.substringAfter("\"preferredTime\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val statusStr = doc.substringAfter("\"status\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val declineReason = doc.substringAfter("\"declineReason\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val createdAtStr = doc.substringAfter("\"createdAt\": {\n          \"integerValue\": \"").substringBefore("\"")
 
                 val status = runCatching { RequestStatus.valueOf(statusStr) }
                     .getOrDefault(RequestStatus.OPEN)
+
+                val createdAt = createdAtStr.toLongOrNull() ?: 0L
 
                 if (id.isNotBlank() && studentName.isNotBlank() && !id.startsWith("{")) {
                     requests.add(
@@ -304,7 +326,8 @@ actual object FirestoreSync {
                             details = details,
                             preferredTime = preferredTime,
                             status = status,
-                            declineReason = declineReason
+                            declineReason = declineReason,
+                            createdAt = createdAt
                         )
                     )
                 }

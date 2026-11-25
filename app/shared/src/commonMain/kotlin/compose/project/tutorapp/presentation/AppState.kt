@@ -161,18 +161,29 @@ class AppState(
 
     fun updateTutorProfile(bio: String, subjects: List<String>, availability: String, mode: String) {
         val cleanSubjects = subjects.map(String::trim).filter(String::isNotEmpty).distinct()
-        updateTutorProfileUseCase(name, bio, cleanSubjects, availability, mode)
+        val effectiveAccepting = acceptingRequests && !availability.trim().equals("Not available", ignoreCase = true)
+        updateTutorProfileUseCase(name, bio, cleanSubjects, availability, mode, effectiveAccepting)
         tutorBio = bio.trim()
         tutorSubjects = cleanSubjects
         tutorAvailability = availability.trim().ifBlank { "Message me to find a time" }
         tutorMode = mode
+        acceptingRequests = effectiveAccepting
         storage.put(KEY_BIO, tutorBio)
         storage.put(KEY_SUBJECTS, RecordCodec.encode(cleanSubjects))
         storage.put(KEY_AVAILABILITY, tutorAvailability)
         storage.put(KEY_MODE, mode)
+        storage.put(KEY_ACCEPTING, effectiveAccepting.toString())
         tutors = getTutors()
         if (userEmail.isNotBlank()) {
-            FirestoreSync.syncTutorProfile(userEmail, name, tutorBio, cleanSubjects, tutorAvailability, tutorMode)
+            FirestoreSync.syncTutorProfile(
+                userEmail,
+                name,
+                tutorBio,
+                cleanSubjects,
+                tutorAvailability,
+                tutorMode,
+                effectiveAccepting
+            )
         }
     }
 
@@ -193,6 +204,26 @@ class AppState(
     fun updateAcceptingRequests(accepting: Boolean) {
         acceptingRequests = accepting
         storage.put(KEY_ACCEPTING, accepting.toString())
+        val selfDocId = userEmail.trim().lowercase().replace(".", "_")
+        tutors = tutors.map {
+            if (it.id == SELF_TUTOR_ID || (selfDocId.isNotBlank() && it.id.equals(selfDocId, ignoreCase = true))) {
+                it.copy(acceptingRequests = accepting)
+            } else {
+                it
+            }
+        }
+        tutorRepository.saveTutors(tutors)
+        if (userEmail.isNotBlank() && role == UserRole.TUTOR) {
+            FirestoreSync.syncTutorProfile(
+                email = userEmail,
+                name = name,
+                bio = tutorBio.ifBlank { "Registered Peer Tutor at UB." },
+                subjects = tutorSubjects.ifEmpty { listOf("Mathematics", "Physics", "Computer Science") },
+                availability = tutorAvailability.ifBlank { "Mon, Wed, Fri · 9:00 AM - 5:00 PM" },
+                mode = tutorMode.ifBlank { "Both" },
+                acceptingRequests = accepting
+            )
+        }
     }
 
     fun updateTheme(dark: Boolean) {
@@ -213,9 +244,10 @@ class AppState(
         date: String,
         time: String
     ): String {
+        val latestTutor = tutors.firstOrNull { it.id.equals(tutor.id, ignoreCase = true) } ?: tutor
         val request = submitRequestUseCase(
             studentName = name,
-            tutor = tutor,
+            tutor = latestTutor,
             acceptingRequests = acceptingRequests,
             subject = subject,
             topic = topic,

@@ -21,6 +21,7 @@ import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.Tutor
 import compose.project.tutorapp.domain.model.TutorRequest
 import compose.project.tutorapp.domain.model.UserRole
+import compose.project.tutorapp.domain.validation.RequestValidator
 import compose.project.tutorapp.presentation.AppState
 import compose.project.tutorapp.presentation.TutorSort
 import compose.project.tutorapp.ui.components.*
@@ -39,7 +40,7 @@ fun FindTutorsScreen(tutors: List<Tutor>, sort: TutorSort, onTutor: (Tutor) -> U
             selectedMode == "Any mode" || tutor.mode == selectedMode ||
                     (tutor.mode == "Both" && selectedMode in listOf("Online", "On campus"))
         }
-        .filter { tutor -> !availableOnly || tutor.availability.isNotBlank() }
+        .filter { tutor -> !availableOnly || RequestValidator.isTutorAcceptingRequests(tutor) }
         .filter { tutor ->
             query.isBlank() || tutor.name.contains(query, true) ||
                     tutor.subjects.any { it.contains(query, true) }
@@ -84,6 +85,7 @@ fun FindTutorsScreen(tutors: List<Tutor>, sort: TutorSort, onTutor: (Tutor) -> U
 
 @Composable
 fun TutorListCard(tutor: Tutor, onClick: () -> Unit) {
+    val isAvailable = RequestValidator.isTutorAcceptingRequests(tutor)
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -104,9 +106,9 @@ fun TutorListCard(tutor: Tutor, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    "${tutor.availability}  ·  ${tutor.mode}",
+                    if (isAvailable) "${tutor.availability}  ·  ${tutor.mode}" else "Not accepting requests",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isAvailable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
                 )
             }
         }

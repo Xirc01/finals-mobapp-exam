@@ -13,12 +13,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import compose.project.tutorapp.domain.model.Tutor
 import compose.project.tutorapp.domain.validation.AvailabilityTimeSlots
 import compose.project.tutorapp.domain.validation.RequestDate
+import compose.project.tutorapp.domain.validation.RequestValidator
 import compose.project.tutorapp.ui.components.*
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun RequestHelpScreen(
     tutor: Tutor,
+    canRequest: Boolean = true,
     errorMessage: String,
     onSubmit: (String, String, String, String, String) -> Unit
 ) {
@@ -32,6 +34,7 @@ fun RequestHelpScreen(
     val availableTimes = remember(tutor.id, tutor.availability) {
         AvailabilityTimeSlots.fromAvailability(tutor.availability)
     }
+    val tutorAvailable = canRequest && RequestValidator.isTutorAcceptingRequests(tutor)
     val todayEpochDay = RequestDate.todayEpochDay()
     val datePickerState = rememberDatePickerState(
         selectableDates = object : SelectableDates {
@@ -42,11 +45,15 @@ fun RequestHelpScreen(
 
     PageContent {
         InfoPanel("Requesting help from ${tutor.name}", "Complete the details below so your tutor can prepare.")
+        if (!tutorAvailable) {
+            ErrorText("This tutor is currently not accepting new requests.")
+        }
         FilterDropdown("Subject", subject, tutor.subjects) { subject = it }
         AppField("Topic (what do you need help with?)", topic, { topic = it }, singleLine = true, maxLength = 120)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = { showDatePicker = true },
+                enabled = tutorAvailable,
                 modifier = Modifier.weight(1f).heightIn(min = 56.dp)
             ) {
                 Text(date.ifBlank { "Select date" })
@@ -54,7 +61,7 @@ fun RequestHelpScreen(
             Box(Modifier.weight(1f)) {
                 OutlinedButton(
                     onClick = { showTimeMenu = true },
-                    enabled = availableTimes.isNotEmpty(),
+                    enabled = tutorAvailable && availableTimes.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 ) {
                     Text(time.ifBlank { "Select time" })
@@ -72,7 +79,7 @@ fun RequestHelpScreen(
                 }
             }
         }
-        if (availableTimes.isEmpty()) {
+        if (tutorAvailable && availableTimes.isEmpty()) {
             Text(
                 "This tutor hasn't listed available hours yet. Ask them to add hours such as 3–5 PM.",
                 style = MaterialTheme.typography.bodySmall,
@@ -87,8 +94,9 @@ fun RequestHelpScreen(
         if (errorMessage.isNotBlank()) ErrorText(errorMessage)
         Button(
             onClick = { onSubmit(subject, topic, details, date, time) },
+            enabled = tutorAvailable,
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Send request") }
+        ) { Text(if (tutorAvailable) "Send request" else "Not accepting requests") }
     }
 
     if (showDatePicker) {

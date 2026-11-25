@@ -18,6 +18,7 @@ import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.Tutor
 import compose.project.tutorapp.domain.model.UserRole
 import compose.project.tutorapp.domain.validation.AuthValidator
+import compose.project.tutorapp.domain.validation.RequestValidator
 import compose.project.tutorapp.di.AppContainer
 import compose.project.tutorapp.ui.components.EmptyState
 import compose.project.tutorapp.ui.navigation.AppPage
@@ -272,7 +273,7 @@ fun App() {
             }
 
             is AppScreen.TutorProfile -> {
-                val tutor = selectedTutor
+                val tutor = selectedTutor?.let { state.tutor(it.id) ?: it }
                 if (tutor == null) {
                     AppPage(
                         "Find tutors", selectedTab = "Tutors", tabs = listOf("Tutors", "Requests", "Sessions", "Settings"),
@@ -281,8 +282,9 @@ fun App() {
                         EmptyState("Tutor not found", "Go back and choose a tutor from the list.")
                     }
                 } else {
+                    val canRequest = RequestValidator.isTutorAcceptingRequests(tutor, state.acceptingRequests)
                     AppPage("Tutor profile", back = { navigateBackTo(AppScreen.Tutors) }) {
-                        TutorProfileScreen(tutor, canRequest = tutor.id != "self" || state.acceptingRequests) {
+                        TutorProfileScreen(tutor, canRequest = canRequest) {
                             navigate(AppScreen.RequestHelp)
                         }
                     }
@@ -290,15 +292,17 @@ fun App() {
             }
 
             is AppScreen.RequestHelp -> {
-                val tutor = selectedTutor
+                val tutor = selectedTutor?.let { state.tutor(it.id) ?: it }
                 if (tutor == null) {
                     AppPage("Request help", back = { navigate(AppScreen.Tutors) }) {
                         EmptyState("Tutor not found", "Go back and choose a tutor from the list.")
                     }
                 } else {
+                    val canRequest = RequestValidator.isTutorAcceptingRequests(tutor, state.acceptingRequests)
                     AppPage("Request help", back = { navigate(AppScreen.TutorProfile) }) {
                         RequestHelpScreen(
                             tutor = tutor,
+                            canRequest = canRequest,
                             errorMessage = errorMessage,
                             onSubmit = { subject, topic, details, date, time ->
                                 handleError {

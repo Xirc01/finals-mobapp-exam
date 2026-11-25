@@ -51,4 +51,37 @@ class RequestValidationTest {
             tutor, true, "Math", "Algebra", "", "2099-12-31", "4:30 PM"
         )
     }
+
+    @Test
+    fun requestsAreBlockedWhenTutorDisablesAvailability() {
+        val unavailableTutor = Tutor(
+            id = "tutor_2",
+            name = "Alex",
+            school = "School",
+            subjects = listOf("Math"),
+            rating = "5.0",
+            bio = "",
+            availability = "Mon–Fri, 3–5 PM",
+            mode = "Online",
+            acceptingRequests = false
+        )
+
+        assertFalse(RequestValidator.isTutorAcceptingRequests(unavailableTutor))
+        assertFailsWith<IllegalArgumentException> {
+            RequestValidator.validateSubmission(
+                unavailableTutor, true, "Math", "Algebra", "", "2099-12-31", "3:00 PM"
+            )
+        }
+
+        val noDaysTutor = unavailableTutor.copy(
+            availability = "Not available",
+            acceptingRequests = true
+        )
+        assertFalse(RequestValidator.isTutorAcceptingRequests(noDaysTutor))
+        assertFailsWith<IllegalArgumentException> {
+            RequestValidator.validateSubmission(
+                noDaysTutor, true, "Math", "Algebra", "", "2099-12-31", "3:00 PM"
+            )
+        }
+    }
 }

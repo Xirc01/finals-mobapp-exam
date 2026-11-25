@@ -43,9 +43,9 @@ actual object FirestoreSync {
                 val jsonBody = """
                     {
                       "fields": {
-                        "email": { "stringValue": "$email" },
-                        "displayName": { "stringValue": "$name" },
-                        "role": { "stringValue": "${role ?: "STUDENT"}" }
+                        "email": { "stringValue": "${email.jsonEscaped()}" },
+                        "displayName": { "stringValue": "${name.jsonEscaped()}" },
+                        "role": { "stringValue": "${(role ?: "STUDENT").jsonEscaped()}" }
                       }
                     }
                 """.trimIndent()
@@ -62,7 +62,8 @@ actual object FirestoreSync {
         bio: String,
         subjects: List<String>,
         availability: String,
-        mode: String
+        mode: String,
+        acceptingRequests: Boolean
     ) {
         if (email.isBlank()) return
         CoroutineScope(Dispatchers.IO).launch {
@@ -72,13 +73,14 @@ actual object FirestoreSync {
                 val jsonBody = """
                     {
                       "fields": {
-                        "id": { "stringValue": "$docId" },
-                        "email": { "stringValue": "$email" },
-                        "name": { "stringValue": "$name" },
-                        "bio": { "stringValue": "$bio" },
-                        "availability": { "stringValue": "$availability" },
-                        "mode": { "stringValue": "$mode" },
-                        "subjects": { "stringValue": "${subjects.joinToString(", ")}" }
+                        "id": { "stringValue": "${docId.jsonEscaped()}" },
+                        "email": { "stringValue": "${email.jsonEscaped()}" },
+                        "name": { "stringValue": "${name.jsonEscaped()}" },
+                        "bio": { "stringValue": "${bio.jsonEscaped()}" },
+                        "availability": { "stringValue": "${availability.jsonEscaped()}" },
+                        "mode": { "stringValue": "${mode.jsonEscaped()}" },
+                        "subjects": { "stringValue": "${subjects.joinToString(", ").jsonEscaped()}" },
+                        "acceptingRequests": { "booleanValue": $acceptingRequests }
                       }
                     }
                 """.trimIndent()
@@ -90,7 +92,8 @@ actual object FirestoreSync {
     }
 
     actual suspend fun fetchRegisteredTutors(): List<Tutor> = withContext(Dispatchers.IO) {
-        val resultTutors = mutableListOf<Tutor>()
+        val registeredTutors = mutableListOf<Tutor>()
+        val tutorProfiles = mutableListOf<Tutor>()
         try {
             val usersUrl = URI.create("$BASE_URL/users?key=$API_KEY").toURL()
             val connUsers = usersUrl.openConnection() as HttpURLConnection
@@ -98,7 +101,7 @@ actual object FirestoreSync {
             if (connUsers.responseCode == 200) {
                 val json = connUsers.inputStream.bufferedReader().use { it.readText() }
                 connUsers.disconnect()
-                resultTutors.addAll(parseUsersFromResponse(json))
+                registeredTutors.addAll(parseUsersFromResponse(json))
             } else {
                 connUsers.disconnect()
             }
@@ -109,12 +112,15 @@ actual object FirestoreSync {
             if (connTutors.responseCode == 200) {
                 val json = connTutors.inputStream.bufferedReader().use { it.readText() }
                 connTutors.disconnect()
-                resultTutors.addAll(parseTutorsFromResponse(json))
+                tutorProfiles.addAll(parseTutorsFromResponse(json))
             } else {
                 connTutors.disconnect()
             }
         } catch (_: Exception) {}
-        resultTutors.distinctBy { it.name.lowercase() }
+        val profilesById = tutorProfiles.associateBy { it.id.lowercase() }
+        registeredTutors
+            .map { tutor -> profilesById[tutor.id.lowercase()] ?: tutor }
+            .distinctBy { it.id.lowercase() }
     }
 
     actual suspend fun fetchRequestsFromFirestore(): List<TutorRequest> = withContext(Dispatchers.IO) {
@@ -230,6 +236,12 @@ actual object FirestoreSync {
                 val availability = doc.substringAfter("\"availability\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val mode = doc.substringAfter("\"mode\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val subStr = doc.substringAfter("\"subjects\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val acceptingStr = doc.substringAfter("\"acceptingRequests\": {\n          \"booleanValue\": ", "")
+                    .substringBefore("\n")
+                    .substringBefore(",")
+                    .substringBefore("}")
+                    .trim()
+                val acceptingRequests = acceptingStr != "false"
                 val subjects = subStr.split(",").map { it.trim() }.filter { it.isNotBlank() }
                 if (name.isNotBlank() && id.isNotBlank()) {
                     tutors.add(
@@ -241,7 +253,8 @@ actual object FirestoreSync {
                             rating = "5.0",
                             bio = bio.ifBlank { "Registered Peer Tutor at UB." },
                             availability = availability.ifBlank { "Mon, Wed, Fri · 9:00 AM - 5:00 PM" },
-                            mode = mode.ifBlank { "Both" }
+                            mode = mode.ifBlank { "Both" },
+                            acceptingRequests = acceptingRequests
                         )
                     )
                 }

@@ -5,6 +5,7 @@ import compose.project.tutorapp.domain.model.Tutor
 import compose.project.tutorapp.domain.model.TutorRequest
 import compose.project.tutorapp.domain.repository.RequestRepository
 import compose.project.tutorapp.domain.validation.RequestValidator
+import kotlin.time.Clock
 
 class SubmitRequestUseCase(private val repository: RequestRepository) {
     operator fun invoke(
@@ -31,7 +32,7 @@ class SubmitRequestUseCase(private val repository: RequestRepository) {
                 .joinToString(" ")
                 .ifBlank { "Flexible" },
             status = RequestStatus.OPEN,
-            createdAt = System.currentTimeMillis()
+            createdAt = Clock.System.now().toEpochMilliseconds()
         )
         repository.saveRequests(repository.getRequests() + request)
         return request

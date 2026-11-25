@@ -3,6 +3,12 @@ package compose.project.tutorapp.domain.validation
 import compose.project.tutorapp.domain.model.Tutor
 
 object RequestValidator {
+    fun isTutorAcceptingRequests(tutor: Tutor, localSelfAccepting: Boolean = true): Boolean =
+        tutor.acceptingRequests &&
+            !tutor.availability.equals("Not available", ignoreCase = true) &&
+            AvailabilityTimeSlots.fromAvailability(tutor.availability).isNotEmpty() &&
+            (tutor.id != "self" || localSelfAccepting)
+
     fun validateSubmission(
         tutor: Tutor,
         acceptingRequests: Boolean,
@@ -12,7 +18,7 @@ object RequestValidator {
         date: String,
         time: String
     ) {
-        require(tutor.id != "self" || acceptingRequests) {
+        require(isTutorAcceptingRequests(tutor, acceptingRequests)) {
             "This tutor is not accepting new requests."
         }
         require(subject.isNotBlank()) { "Choose a subject." }
@@ -25,10 +31,16 @@ object RequestValidator {
         }
     }
 
-    fun validateTutorProfile(subjects: List<String>, availability: String) {
+    fun validateTutorProfile(
+        subjects: List<String>,
+        availability: String,
+        acceptingRequests: Boolean = true
+    ) {
         require(subjects.any(String::isNotBlank)) { "Add at least one subject you can tutor." }
-        require(AvailabilityTimeSlots.fromAvailability(availability).isNotEmpty()) {
-            "Add available hours, for example Mon–Fri, 3–5 PM."
+        if (acceptingRequests) {
+            require(AvailabilityTimeSlots.fromAvailability(availability).isNotEmpty()) {
+                "Add available hours, for example Mon–Fri, 3–5 PM."
+            }
         }
     }
 }
