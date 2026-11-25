@@ -95,7 +95,6 @@ actual object FirestoreSync {
         val activeUserNames = mutableSetOf<String>()
 
         try {
-            // 1. Fetch active users from users collection
             val usersUrl = URI.create("$BASE_URL/users?key=$API_KEY").toURL()
             val connUsers = usersUrl.openConnection() as HttpURLConnection
             connUsers.requestMethod = "GET"
@@ -110,7 +109,6 @@ actual object FirestoreSync {
                 connUsers.disconnect()
             }
 
-            // 2. Fetch tutors from tutors collection, BUT filter out tutors whose account was deleted from users collection!
             val tutorsUrl = URI.create("$BASE_URL/tutors?key=$API_KEY").toURL()
             val connTutors = tutorsUrl.openConnection() as HttpURLConnection
             connTutors.requestMethod = "GET"
@@ -221,8 +219,8 @@ actual object FirestoreSync {
                         Tutor(
                             id = docId,
                             name = name,
-                            school = "UB - Honor Society",
-                            subjects = listOf("Mathematics", "Physics", "Computer Science"),
+                            school = "UB - Peer Tutor",
+                            subjects = emptyList(),
                             rating = "5.0",
                             bio = "Registered Peer Tutor at UB.",
                             availability = "Mon, Wed, Fri · 9:00 AM - 5:00 PM",
@@ -254,7 +252,7 @@ actual object FirestoreSync {
                             id = id,
                             name = name,
                             school = "UB - Peer Tutor",
-                            subjects = if (subjects.isEmpty()) listOf("Peer Tutoring") else subjects,
+                            subjects = subjects,
                             rating = "5.0",
                             bio = bio.ifBlank { "Registered Peer Tutor at UB." },
                             availability = availability.ifBlank { "Mon, Wed, Fri · 9:00 AM - 5:00 PM" },
