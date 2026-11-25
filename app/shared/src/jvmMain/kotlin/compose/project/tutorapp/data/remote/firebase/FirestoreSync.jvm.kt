@@ -101,8 +101,8 @@ actual object FirestoreSync {
                 val json = connUsers.inputStream.bufferedReader().use { it.readText() }
                 connUsers.disconnect()
                 parseUsersWithDetails(json).first.forEach { tutor ->
-                    val key = if (tutor.id.isNotBlank()) tutor.id.lowercase() else tutor.name.lowercase()
-                    userTutorsMap[key] = tutor
+                    if (tutor.id.isNotBlank()) userTutorsMap[tutor.id.lowercase()] = tutor
+                    if (tutor.name.isNotBlank()) userTutorsMap[tutor.name.lowercase()] = tutor
                 }
             } else {
                 connUsers.disconnect()
@@ -120,20 +120,17 @@ actual object FirestoreSync {
                     val keyById = detailedTutor.id.trim().lowercase()
                     val keyByName = detailedTutor.name.trim().lowercase()
                     
-                    val existingKey = when {
-                        userTutorsMap.containsKey(keyById) -> keyById
-                        userTutorsMap.containsKey(keyByName) -> keyByName
-                        else -> null
-                    }
+                    val existing = userTutorsMap[keyById] ?: userTutorsMap[keyByName]
 
-                    if (existingKey != null) {
-                        val base = userTutorsMap[existingKey]!!
-                        userTutorsMap[existingKey] = base.copy(
-                            subjects = if (detailedTutor.subjects.isNotEmpty()) detailedTutor.subjects else base.subjects,
-                            bio = detailedTutor.bio.ifBlank { base.bio },
-                            availability = detailedTutor.availability.ifBlank { base.availability },
-                            mode = detailedTutor.mode.ifBlank { base.mode }
+                    if (existing != null) {
+                        val enriched = existing.copy(
+                            subjects = if (detailedTutor.subjects.isNotEmpty()) detailedTutor.subjects else existing.subjects,
+                            bio = detailedTutor.bio.ifBlank { existing.bio },
+                            availability = detailedTutor.availability.ifBlank { existing.availability },
+                            mode = detailedTutor.mode.ifBlank { existing.mode }
                         )
+                        userTutorsMap[existing.id.lowercase()] = enriched
+                        userTutorsMap[existing.name.lowercase()] = enriched
                     } else if (detailedTutor.name.isNotBlank()) {
                         userTutorsMap[keyById.ifBlank { keyByName }] = detailedTutor
                     }
@@ -142,7 +139,7 @@ actual object FirestoreSync {
                 connTutors.disconnect()
             }
         } catch (_: Exception) {}
-        userTutorsMap.values.toList()
+        userTutorsMap.values.distinctBy { it.name.lowercase() }
     }
 
     actual suspend fun fetchRequestsFromFirestore(): List<TutorRequest> = withContext(Dispatchers.IO) {
