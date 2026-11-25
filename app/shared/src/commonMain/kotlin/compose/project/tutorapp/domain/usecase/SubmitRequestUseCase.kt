@@ -30,7 +30,8 @@ class SubmitRequestUseCase(private val repository: RequestRepository) {
                 .filter(String::isNotEmpty)
                 .joinToString(" ")
                 .ifBlank { "Flexible" },
-            status = RequestStatus.OPEN
+            status = RequestStatus.OPEN,
+            createdAt = System.currentTimeMillis()
         )
         repository.saveRequests(repository.getRequests() + request)
         return request

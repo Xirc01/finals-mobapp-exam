@@ -25,7 +25,8 @@ class RequestRepositoryImpl(private val storage: AppStorage) : RequestRepository
                 preferredTime = fields[7],
                 status = status,
                 declineReason = fields[9],
-                transactionId = fields.getOrNull(10).orEmpty()
+                transactionId = fields.getOrNull(10).orEmpty(),
+                createdAt = fields.getOrNull(11)?.toLongOrNull() ?: 0L
             )
         }
 
@@ -47,7 +48,8 @@ class RequestRepositoryImpl(private val storage: AppStorage) : RequestRepository
                         request.preferredTime,
                         request.status.name,
                         request.declineReason,
-                        request.transactionId
+                        request.transactionId,
+                        request.createdAt.toString()
                     )
                 )
             )

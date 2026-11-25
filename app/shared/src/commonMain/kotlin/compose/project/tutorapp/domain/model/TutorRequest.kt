@@ -11,5 +11,6 @@ data class TutorRequest(
     val preferredTime: String,
     val status: RequestStatus,
     val declineReason: String = "",
-    val transactionId: String = ""
+    val transactionId: String = "",
+    val createdAt: Long = 0L
 )

@@ -152,7 +152,8 @@ actual object FirestoreSync {
                         "preferredTime": { "stringValue": "${request.preferredTime.jsonEscaped()}" },
                         "status": { "stringValue": "${request.status.name.jsonEscaped()}" },
                         "declineReason": { "stringValue": "${request.declineReason.jsonEscaped()}" },
-                        "transactionId": { "stringValue": "${request.transactionId.jsonEscaped()}" }
+                        "transactionId": { "stringValue": "${request.transactionId.jsonEscaped()}" },
+                        "createdAt": { "integerValue": "${request.createdAt}" }
                       }
                     }
                 """.trimIndent()
@@ -262,11 +263,13 @@ actual object FirestoreSync {
                 val statusStr = doc.substringAfter("\"status\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val declineReason = doc.substringAfter("\"declineReason\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val transactionId = doc.substringAfter("\"transactionId\": {\n          \"stringValue\": \"").substringBefore("\"")
+                val createdAtStr = doc.substringAfter("\"createdAt\": {\n          \"integerValue\": \"").substringBefore("\"")
 
                 val status = runCatching { RequestStatus.valueOf(statusStr) }
                     .getOrDefault(RequestStatus.OPEN)
 
                 val cleanTxn = if (transactionId.startsWith("{") || transactionId == doc) "" else transactionId
+                val createdAt = createdAtStr.toLongOrNull() ?: 0L
 
                 if (id.isNotBlank() && studentName.isNotBlank() && !id.startsWith("{")) {
                     requests.add(
@@ -281,7 +284,8 @@ actual object FirestoreSync {
                             preferredTime = preferredTime,
                             status = status,
                             declineReason = declineReason,
-                            transactionId = cleanTxn
+                            transactionId = cleanTxn,
+                            createdAt = createdAt
                         )
                     )
                 }
