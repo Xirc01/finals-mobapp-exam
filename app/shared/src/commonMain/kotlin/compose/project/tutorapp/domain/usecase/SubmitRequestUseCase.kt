@@ -16,7 +16,8 @@ class SubmitRequestUseCase(private val repository: RequestRepository) {
         topic: String,
         details: String,
         date: String,
-        time: String
+        time: String,
+        studentId: String = ""
     ): TutorRequest {
         RequestValidator.validateSubmission(tutor, acceptingRequests, subject, topic, details, date, time)
         val request = TutorRequest(
@@ -32,7 +33,8 @@ class SubmitRequestUseCase(private val repository: RequestRepository) {
                 .joinToString(" ")
                 .ifBlank { "Flexible" },
             status = RequestStatus.OPEN,
-            createdAt = Clock.System.now().toEpochMilliseconds()
+            createdAt = Clock.System.now().toEpochMilliseconds(),
+            studentId = studentId.trim()
         )
         repository.saveRequests(repository.getRequests() + request)
         return request

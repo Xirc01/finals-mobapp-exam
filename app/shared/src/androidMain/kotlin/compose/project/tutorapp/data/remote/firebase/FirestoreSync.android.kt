@@ -167,7 +167,8 @@ actual object FirestoreSync {
                     "preferredTime" to request.preferredTime,
                     "status" to request.status.name,
                     "declineReason" to request.declineReason,
-                    "transactionId" to request.transactionId
+                    "transactionId" to request.transactionId,
+                    "studentId" to request.studentId
                 )
                 val encodedFields = fields.entries.joinToString(",") { (key, value) ->
                     "\"${key.jsonEscaped()}\":{\"stringValue\":\"${value.jsonEscaped()}\"}"
@@ -183,9 +184,9 @@ actual object FirestoreSync {
         }
     }
 
-    actual fun observeStudentRequests(studentName: String): Flow<List<TutorRequest>> =
+    actual fun observeStudentRequests(studentId: String): Flow<List<TutorRequest>> =
         Firebase.firestore.collection("requests")
-            .where { "studentName" equalTo studentName }
+            .where { "studentId" equalTo studentId }
             .snapshots
             .map { snapshot ->
                 snapshot.documents.map { document ->
@@ -200,7 +201,8 @@ actual object FirestoreSync {
                         preferredTime = document.get("preferredTime"),
                         status = RequestStatus.valueOf(document.get("status")),
                         declineReason = document.get("declineReason"),
-                        createdAt = runCatching { document.get<Long>("createdAt") }.getOrDefault(0L)
+                        createdAt = runCatching { document.get<Long>("createdAt") }.getOrDefault(0L),
+                        studentId = runCatching { document.get<String>("studentId") }.getOrDefault("")
                     )
                 }
             }
@@ -306,6 +308,7 @@ actual object FirestoreSync {
                 val statusStr = doc.substringAfter("\"status\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val declineReason = doc.substringAfter("\"declineReason\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val createdAtStr = doc.substringAfter("\"createdAt\": {\n          \"integerValue\": \"").substringBefore("\"")
+                val studentId = doc.substringAfter("\"studentId\": {\n          \"stringValue\": \"", "").substringBefore("\"")
 
                 val status = runCatching { RequestStatus.valueOf(statusStr) }
                     .getOrDefault(RequestStatus.OPEN)
@@ -325,7 +328,8 @@ actual object FirestoreSync {
                             preferredTime = preferredTime,
                             status = status,
                             declineReason = declineReason,
-                            createdAt = createdAt
+                            createdAt = createdAt,
+                            studentId = studentId
                         )
                     )
                 }

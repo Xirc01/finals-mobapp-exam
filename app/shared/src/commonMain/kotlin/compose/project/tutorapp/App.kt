@@ -189,7 +189,7 @@ fun App() {
                             AuthValidator.validateStudentEmail(email)
                             val existsInFirestore = FirestoreSync.checkUserExists(email)
                             if (attemptId != loginAttemptId) return@launch
-                            state.signInWithGoogleEmail(email, user.displayName)
+                            state.signInWithGoogleEmail(email, user.displayName, user.uid)
                             if (!existsInFirestore || state.role == null) {
                                 navigate(AppScreen.Welcome)
                             } else {

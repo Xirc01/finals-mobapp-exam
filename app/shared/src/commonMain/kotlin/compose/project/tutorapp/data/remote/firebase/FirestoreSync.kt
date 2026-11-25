@@ -16,7 +16,7 @@ expect object FirestoreSync {
         acceptingRequests: Boolean = true
     )
     fun syncRequest(request: TutorRequest)
-    fun observeStudentRequests(studentName: String): Flow<List<TutorRequest>>
+    fun observeStudentRequests(studentId: String): Flow<List<TutorRequest>>
     suspend fun checkUserExists(email: String): Boolean
     suspend fun fetchRegisteredTutors(): List<Tutor>
     suspend fun fetchRequestsFromFirestore(): List<TutorRequest>

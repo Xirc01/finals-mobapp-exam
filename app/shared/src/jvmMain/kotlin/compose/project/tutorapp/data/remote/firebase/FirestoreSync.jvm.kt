@@ -158,6 +158,7 @@ actual object FirestoreSync {
                         "status": { "stringValue": "${request.status.name.jsonEscaped()}" },
                         "declineReason": { "stringValue": "${request.declineReason.jsonEscaped()}" },
                         "transactionId": { "stringValue": "${request.transactionId.jsonEscaped()}" },
+                        "studentId": { "stringValue": "${request.studentId.jsonEscaped()}" },
                         "createdAt": { "integerValue": "${request.createdAt}" }
                       }
                     }
@@ -169,7 +170,7 @@ actual object FirestoreSync {
         }
     }
 
-    actual fun observeStudentRequests(studentName: String): Flow<List<TutorRequest>> = emptyFlow()
+    actual fun observeStudentRequests(studentId: String): Flow<List<TutorRequest>> = emptyFlow()
 
     actual fun exitApp() {
         exitProcess(0)
@@ -278,6 +279,7 @@ actual object FirestoreSync {
                 val declineReason = doc.substringAfter("\"declineReason\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val transactionId = doc.substringAfter("\"transactionId\": {\n          \"stringValue\": \"").substringBefore("\"")
                 val createdAtStr = doc.substringAfter("\"createdAt\": {\n          \"integerValue\": \"").substringBefore("\"")
+                val studentId = doc.substringAfter("\"studentId\": {\n          \"stringValue\": \"", "").substringBefore("\"")
 
                 val status = runCatching { RequestStatus.valueOf(statusStr) }
                     .getOrDefault(RequestStatus.OPEN)
@@ -298,7 +300,8 @@ actual object FirestoreSync {
                             status = status,
                             declineReason = declineReason,
                             transactionId = cleanTxn,
-                            createdAt = createdAt
+                            createdAt = createdAt,
+                            studentId = studentId
                         )
                     )
                 }

@@ -67,11 +67,14 @@ class AppState(
         private set
     var userEmail by mutableStateOf("")
         private set
+    var userId by mutableStateOf("")
+        private set
 
-    fun signInWithGoogleEmail(email: String, displayName: String? = null) {
+    fun signInWithGoogleEmail(email: String, displayName: String? = null, uid: String = "") {
         AuthValidator.validateStudentEmail(email)
         val cleanedEmail = email.trim().lowercase()
         this.userEmail = cleanedEmail
+        this.userId = uid.trim()
         storage.put(KEY_EMAIL, cleanedEmail)
         role = null
         storage.remove(KEY_ROLE)
@@ -130,6 +133,7 @@ class AppState(
     fun signOut() {
         role = null
         userEmail = ""
+        userId = ""
         requests = emptyList()
         requestRepository.clearAllRequests()
         storage.remove(KEY_ROLE)
@@ -184,12 +188,13 @@ class AppState(
         }
     }
 
-    suspend fun refreshRemoteTutors() {
-        try {
-            val remoteTutors = FirestoreSync.fetchRegisteredTutors()
-            tutors = remoteTutors
-            tutorRepository.saveTutors(remoteTutors)
-        } catch (_: Exception) {}
+    suspend fun refreshRemoteTutors(): Boolean = try {
+        val remoteTutors = FirestoreSync.fetchRegisteredTutors()
+        tutors = remoteTutors
+        tutorRepository.saveTutors(remoteTutors)
+        true
+    } catch (_: Exception) {
+        false
     }
 
     suspend fun refreshRemoteRequests() {
@@ -230,7 +235,8 @@ class AppState(
             topic = topic,
             details = details,
             date = date,
-            time = time
+            time = time,
+            studentId = userId
         )
         requests = listOf(request) + requests.filterNot { it.id == request.id }
         requestRepository.saveRequests(requests)
@@ -261,13 +267,17 @@ class AppState(
         val relevantRequests = remoteRequests.filter { request ->
             when (role) {
                 UserRole.STUDENT ->
-                    request.studentName.equals(name, ignoreCase = true) ||
-                        request.studentName.equals(userEmail, ignoreCase = true)
+                    if (userId.isNotBlank()) {
+                        request.studentId == userId
+                    } else {
+                        request.studentId.isBlank() && request.studentName.equals(name, ignoreCase = true)
+                    }
                 UserRole.TUTOR ->
-                    request.tutorName.equals(name, ignoreCase = true) ||
-                        request.tutorName.equals(userEmail, ignoreCase = true) ||
-                        request.tutorId.equals(name, ignoreCase = true) ||
+                    if (userEmail.isNotBlank()) {
                         request.tutorId.equals(userEmail.trim().lowercase().replace(".", "_"), ignoreCase = true)
+                    } else {
+                        request.tutorId.equals(name, ignoreCase = true)
+                    }
                 null -> false
             }
         }
@@ -295,11 +305,17 @@ class AppState(
 
     fun hasTimeConflict(request: TutorRequest): Boolean = respondToRequest.hasTimeConflict(request)
 
-    fun myRequests(): List<TutorRequest> = requests.filter { 
-        it.studentName.equals(name, ignoreCase = true) || it.studentName.equals(userEmail, ignoreCase = true)
+    fun myRequests(): List<TutorRequest> = requests.filter {
+        if (userId.isNotBlank()) it.studentId == userId
+        else it.studentId.isBlank() && it.studentName.equals(name, ignoreCase = true)
     }
 
-    fun sessions(): List<TutorRequest> = getSessions(requests, name, role)
+    fun sessions(): List<TutorRequest> = getSessions(
+        requests,
+        name,
+        role,
+        if (role == UserRole.TUTOR) userEmail.trim().lowercase().replace(".", "_") else userId
+    )
 
     fun tutor(id: String): Tutor? = tutors.firstOrNull { 
         it.id.equals(id, ignoreCase = true) || it.name.equals(id, ignoreCase = true) 

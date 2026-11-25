@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.TutorRequest
+import compose.project.tutorapp.domain.validation.RequestDate
 import kotlin.math.abs
 
 @Composable
@@ -65,6 +66,13 @@ fun RequestCard(
             }
             Text(request.subject, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(request.topic, style = MaterialTheme.typography.bodyMedium)
+            if (request.createdAt > 0L) {
+                Text(
+                    "Placed on ${RequestDate.formatDateMillis(request.createdAt)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             
             val txnId = if (request.transactionId.isNotBlank()) request.transactionId else "TXN-${abs(request.id.hashCode()).toString(16).uppercase().padStart(8, '0').take(8)}"
             Row(

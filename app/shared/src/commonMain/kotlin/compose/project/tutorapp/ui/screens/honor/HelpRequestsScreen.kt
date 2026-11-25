@@ -22,11 +22,13 @@ fun HelpRequestsScreen(
     var mainFilter by remember(filter) { mutableStateOf(filter) }
     var pastSubFilter by remember { mutableStateOf("All Past") }
 
-    // Strict tutor account isolation
+    val tutorIdForAccount = state.userEmail.trim().lowercase().replace(".", "_")
     val incoming = state.requests.filter { request ->
-        request.tutorName.equals(state.name, ignoreCase = true) || 
-        request.tutorName.equals(state.userEmail, ignoreCase = true) ||
-        request.tutorId.equals(state.name, ignoreCase = true)
+        if (state.userEmail.isNotBlank()) {
+            request.tutorId.equals(tutorIdForAccount, ignoreCase = true)
+        } else {
+            request.tutorId.equals(state.name, ignoreCase = true)
+        }
     }
 
     val displayed = incoming.filter { request ->
