@@ -108,29 +108,27 @@ actual object FirestoreSync {
     actual suspend fun fetchRegisteredTutors(): List<Tutor> = withContext(Dispatchers.IO) {
         val registeredTutors = mutableListOf<Tutor>()
         val tutorProfiles = mutableListOf<Tutor>()
+        val usersUrl = URI.create("$BASE_URL/users?key=$API_KEY").toURL()
+        val connUsers = usersUrl.openConnection() as HttpURLConnection
+        connUsers.requestMethod = "GET"
         try {
-            val usersUrl = URI.create("$BASE_URL/users?key=$API_KEY").toURL()
-            val connUsers = usersUrl.openConnection() as HttpURLConnection
-            connUsers.requestMethod = "GET"
-            if (connUsers.responseCode == 200) {
-                val json = connUsers.inputStream.bufferedReader().use { it.readText() }
-                connUsers.disconnect()
-                registeredTutors.addAll(parseUsersFromResponse(json))
-            } else {
-                connUsers.disconnect()
-            }
+            check(connUsers.responseCode == 200) { "Couldn't load registered users." }
+            val json = connUsers.inputStream.bufferedReader().use { it.readText() }
+            registeredTutors.addAll(parseUsersFromResponse(json))
+        } finally {
+            connUsers.disconnect()
+        }
 
-            val tutorsUrl = URI.create("$BASE_URL/tutors?key=$API_KEY").toURL()
-            val connTutors = tutorsUrl.openConnection() as HttpURLConnection
-            connTutors.requestMethod = "GET"
-            if (connTutors.responseCode == 200) {
-                val json = connTutors.inputStream.bufferedReader().use { it.readText() }
-                connTutors.disconnect()
-                tutorProfiles.addAll(parseTutorsFromResponse(json))
-            } else {
-                connTutors.disconnect()
-            }
-        } catch (_: Exception) {}
+        val tutorsUrl = URI.create("$BASE_URL/tutors?key=$API_KEY").toURL()
+        val connTutors = tutorsUrl.openConnection() as HttpURLConnection
+        connTutors.requestMethod = "GET"
+        try {
+            check(connTutors.responseCode == 200) { "Couldn't load tutor profiles." }
+            val json = connTutors.inputStream.bufferedReader().use { it.readText() }
+            tutorProfiles.addAll(parseTutorsFromResponse(json))
+        } finally {
+            connTutors.disconnect()
+        }
         val profilesById = tutorProfiles.associateBy { it.id.lowercase() }
         registeredTutors
             .map { tutor -> profilesById[tutor.id.lowercase()] ?: tutor }

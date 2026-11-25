@@ -19,7 +19,8 @@ actual object FirestoreSync {
     actual fun syncRequest(request: TutorRequest) {}
     actual fun observeStudentRequests(studentName: String): Flow<List<TutorRequest>> = emptyFlow()
     actual suspend fun checkUserExists(email: String): Boolean = false
-    actual suspend fun fetchRegisteredTutors(): List<Tutor> = emptyList()
+    actual suspend fun fetchRegisteredTutors(): List<Tutor> =
+        error("Remote tutor availability checks are not implemented on iOS.")
     actual suspend fun fetchRequestsFromFirestore(): List<TutorRequest> = emptyList()
     actual fun exitApp() {}
 }

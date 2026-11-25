@@ -305,11 +305,26 @@ fun App() {
                             canRequest = canRequest,
                             errorMessage = errorMessage,
                             onSubmit = { subject, topic, details, date, time ->
-                                handleError {
-                                    activeRequestId = state.submitRequest(tutor, subject, topic, details, date, time)
-                                    navigate(AppScreen.MyRequests)
-                                    confirmationTitle = "Request sent"
-                                    confirmationMessage = "Your request has been sent to ${tutor.name}."
+                                scope.launch {
+                                    if (!state.refreshRemoteTutors()) {
+                                        errorMessage = "Couldn't verify this tutor's current availability. Check your connection and try again."
+                                        return@launch
+                                    }
+                                    handleError {
+                                        // Recheck the shared tutor profile immediately before saving;
+                                        // the profile shown on this screen may be stale.
+                                        val currentTutor = state.tutors.firstOrNull {
+                                            it.id.equals(tutor.id, ignoreCase = true)
+                                        } ?: throw IllegalArgumentException(
+                                            "Couldn't verify this tutor's current availability. Please try again later."
+                                        )
+                                        activeRequestId = state.submitRequest(
+                                            currentTutor, subject, topic, details, date, time
+                                        )
+                                        navigate(AppScreen.MyRequests)
+                                        confirmationTitle = "Request sent"
+                                        confirmationMessage = "Your request has been sent to ${currentTutor.name}."
+                                    }
                                 }
                             }
                         )

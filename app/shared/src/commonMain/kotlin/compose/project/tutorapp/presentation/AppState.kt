@@ -187,11 +187,11 @@ class AppState(
         }
     }
 
-    suspend fun refreshRemoteTutors() {
-        try {
-            val remoteTutors = FirestoreSync.fetchRegisteredTutors()
-            tutors = remoteTutors
-        } catch (_: Exception) {}
+    suspend fun refreshRemoteTutors(): Boolean = try {
+        tutors = FirestoreSync.fetchRegisteredTutors()
+        true
+    } catch (_: Exception) {
+        false
     }
 
     suspend fun refreshRemoteRequests() {
