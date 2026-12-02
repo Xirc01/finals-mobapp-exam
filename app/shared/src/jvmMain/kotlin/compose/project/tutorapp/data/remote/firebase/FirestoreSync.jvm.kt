@@ -209,7 +209,7 @@ actual object FirestoreSync {
                             Tutor(
                                 id = docId,
                                 name = name,
-                                school = "UB - Honor Society",
+                                school = "University of Baguio",
                                 subjects = listOf("Mathematics", "Physics", "Computer Science"),
                                 rating = "5.0",
                                 bio = "Registered Peer Tutor at UB.",

@@ -1,5 +1,6 @@
 package compose.project.tutorapp.data.remote.firebase
 
+import compose.project.tutorapp.data.local.getCurrentActivity
 import compose.project.tutorapp.domain.model.RequestStatus
 import compose.project.tutorapp.domain.model.Tutor
 import compose.project.tutorapp.domain.model.TutorRequest
@@ -14,6 +15,7 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import kotlin.system.exitProcess
 
 actual object FirestoreSync {
     private const val PROJECT_ID = "project-peer-tutor-37d06"
@@ -207,7 +209,13 @@ actual object FirestoreSync {
                 }
             }
 
-    actual fun exitApp() {}
+    actual fun exitApp() {
+        try {
+            getCurrentActivity().finishAffinity()
+        } catch (_: Exception) {
+            exitProcess(0)
+        }
+    }
 
     private fun sendHttpRequest(url: URL, jsonBody: String) {
         val conn = url.openConnection() as HttpURLConnection
@@ -238,7 +246,7 @@ actual object FirestoreSync {
                             Tutor(
                                 id = docId,
                                 name = name,
-                                school = "UB - Honor Society",
+                                school = "University of Baguio",
                                 subjects = listOf("Mathematics", "Physics", "Computer Science"),
                                 rating = "5.0",
                                 bio = "Registered Peer Tutor at UB.",

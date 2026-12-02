@@ -19,9 +19,9 @@ class UpdateTutorProfileUseCase(private val repository: TutorRepository) {
         val tutor = Tutor(
             id = SELF_TUTOR_ID,
             name = name,
-            school = "Honor Society",
+            school = "University of Baguio",
             subjects = cleanSubjects,
-            rating = "Honor Society",
+            rating = "Peer Tutor",
             bio = bio.trim().ifBlank { "Ready to help classmates reach their goals." },
             availability = cleanAvailability,
             mode = mode,

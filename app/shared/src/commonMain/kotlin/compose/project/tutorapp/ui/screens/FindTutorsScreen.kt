@@ -102,7 +102,7 @@ fun TutorListCard(tutor: Tutor, onClick: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tutor.name, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text(
-                    "${tutor.subjects.take(2).joinToString(" · ")}  ·  ★ ${tutor.rating}",
+                    if (tutor.subjects.isNotEmpty()) tutor.subjects.take(2).joinToString(" · ") else "Peer Tutor",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(

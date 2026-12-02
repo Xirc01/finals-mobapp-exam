@@ -51,7 +51,7 @@ fun TutorProfileEditScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(state.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            StatusBadge("Honor Society")
+            StatusBadge("Peer Tutor")
         }
 
         AppField("Short bio (optional)", bio, { bio = it }, minLines = 3, maxLength = 300)
