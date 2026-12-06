@@ -40,8 +40,7 @@ class AppState(
     private val cancelRequest = CancelRequestUseCase(requestRepository)
     private val updateTutorProfileUseCase = UpdateTutorProfileUseCase(tutorRepository)
 
-    // Session is in-memory; automatically logged out when exiting app
-    var role by mutableStateOf<UserRole?>(null)
+    var role by mutableStateOf(storage.get(KEY_ROLE)?.let { runCatching { UserRole.valueOf(it) }.getOrNull() })
         private set
     var name by mutableStateOf(storage.get(KEY_NAME).orEmpty())
         private set
@@ -65,10 +64,11 @@ class AppState(
         private set
     var acceptingRequests by mutableStateOf(storage.get(KEY_ACCEPTING) != "false")
         private set
-    var userEmail by mutableStateOf("")
+    var userEmail by mutableStateOf(storage.get(KEY_EMAIL).orEmpty())
         private set
     var userId by mutableStateOf("")
         private set
+    var isOffline by mutableStateOf(false)
 
     fun signInWithGoogleEmail(email: String, displayName: String? = null, uid: String = "") {
         AuthValidator.validateStudentEmail(email)
@@ -76,8 +76,6 @@ class AppState(
         this.userEmail = cleanedEmail
         this.userId = uid.trim()
         storage.put(KEY_EMAIL, cleanedEmail)
-        role = null
-        storage.remove(KEY_ROLE)
         
         val handle = cleanedEmail.substringBefore("@").replace(".", " ").trim()
         val formattedHandle = if (handle.all { it.isDigit() }) {
@@ -92,7 +90,6 @@ class AppState(
         this.name = googleName
         storage.put(KEY_NAME, googleName)
 
-        // Auto-restore saved role for this user account if previously selected
         val savedRole = storage.get("user.role.$cleanedEmail")
             ?.let { runCatching { UserRole.valueOf(it) }.getOrNull() }
         if (savedRole != null) {
@@ -100,7 +97,7 @@ class AppState(
             storage.put(KEY_ROLE, savedRole.name)
         }
 
-        role?.let { FirestoreSync.syncUser(cleanedEmail, googleName, it.name) }
+        FirestoreSync.syncUser(cleanedEmail, googleName, this.role?.name)
     }
 
     fun selectRole(role: UserRole) {
@@ -190,18 +187,27 @@ class AppState(
 
     suspend fun refreshRemoteTutors(): Boolean = try {
         val remoteTutors = FirestoreSync.fetchRegisteredTutors()
-        tutors = remoteTutors
-        tutorRepository.saveTutors(remoteTutors)
+        if (remoteTutors.isNotEmpty()) {
+            tutors = remoteTutors
+            tutorRepository.saveTutors(remoteTutors)
+        }
+        isOffline = false
         true
     } catch (_: Exception) {
+        isOffline = true
         false
     }
 
     suspend fun refreshRemoteRequests() {
         try {
             val remoteRequests = FirestoreSync.fetchRequestsFromFirestore()
-            updateRequestsFromRemote(remoteRequests)
-        } catch (_: Exception) {}
+            if (remoteRequests.isNotEmpty()) {
+                updateRequestsFromRemote(remoteRequests)
+            }
+            isOffline = false
+        } catch (_: Exception) {
+            isOffline = true
+        }
     }
 
     fun updateAcceptingRequests(accepting: Boolean) {

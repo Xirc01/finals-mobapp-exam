@@ -14,7 +14,7 @@ object AuthValidator {
 
     fun validateStudentEmail(email: String?) {
         require(isValidStudentEmail(email)) {
-            "Access restricted: A valid institutional student email ending in $ALLOWED_DOMAIN is required to log in."
+            "Access Denied ! Must use university of Baguio student email."
         }
     }
 }

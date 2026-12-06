@@ -260,6 +260,7 @@ fun App() {
                 selectedTab = "Tutors",
                 tabs = listOf("Tutors", "Requests", "Sessions", "Settings"),
                 isRefreshing = isRefreshing,
+                isOffline = state.isOffline,
                 onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(studentTab(tab)) }
             ) {
@@ -277,7 +278,7 @@ fun App() {
                 if (tutor == null) {
                     AppPage(
                         "Find tutors", selectedTab = "Tutors", tabs = listOf("Tutors", "Requests", "Sessions", "Settings"),
-                        isRefreshing = isRefreshing, onRefresh = handleManualRefresh,
+                        isRefreshing = isRefreshing, isOffline = state.isOffline, onRefresh = handleManualRefresh,
                         onTab = { navigate(studentTab(it)) }) {
                         EmptyState("Tutor not found", "Go back and choose a tutor from the list.")
                     }
@@ -337,6 +338,7 @@ fun App() {
                 selectedTab = "Requests",
                 tabs = listOf("Tutors", "Requests", "Sessions", "Settings"),
                 isRefreshing = isRefreshing,
+                isOffline = state.isOffline,
                 onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(studentTab(tab)) }
             ) {
@@ -365,6 +367,7 @@ fun App() {
                 selectedTab = "Settings",
                 tabs = if (state.role == UserRole.TUTOR) listOf("Requests", "Sessions", "Profile", "Settings") else listOf("Tutors", "Requests", "Sessions", "Settings"),
                 isRefreshing = isRefreshing,
+                isOffline = state.isOffline,
                 onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(if (state.role == UserRole.TUTOR) tutorTab(tab) else studentTab(tab)) }
             ) {
@@ -385,6 +388,7 @@ fun App() {
                 selectedTab = "Requests",
                 tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
                 isRefreshing = isRefreshing,
+                isOffline = state.isOffline,
                 onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(tutorTab(tab)) }
             ) {
@@ -468,6 +472,7 @@ fun App() {
                 selectedTab = "Sessions",
                 tabs = if (state.role == UserRole.TUTOR) listOf("Requests", "Sessions", "Profile", "Settings") else listOf("Tutors", "Requests", "Sessions", "Settings"),
                 isRefreshing = isRefreshing,
+                isOffline = state.isOffline,
                 onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(if (state.role == UserRole.TUTOR) tutorTab(tab) else studentTab(tab)) }
             ) {
@@ -482,6 +487,7 @@ fun App() {
                 selectedTab = "Profile",
                 tabs = listOf("Requests", "Sessions", "Profile", "Settings"),
                 isRefreshing = isRefreshing,
+                isOffline = state.isOffline,
                 onRefresh = handleManualRefresh,
                 onTab = { tab -> navigate(tutorTab(tab)) }
             ) {
