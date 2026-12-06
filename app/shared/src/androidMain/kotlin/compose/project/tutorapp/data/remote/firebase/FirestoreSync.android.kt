@@ -31,9 +31,13 @@ actual object FirestoreSync {
             conn.requestMethod = "GET"
             val responseCode = conn.responseCode
             conn.disconnect()
-            responseCode == 200
+            when (responseCode) {
+                404 -> false // Account deleted from Firebase Console
+                200 -> true  // Active account in database
+                else -> true
+            }
         } catch (_: Exception) {
-            false
+            true // Network/Wi-Fi off, keep logged in for offline mode!
         }
     }
 

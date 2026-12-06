@@ -49,7 +49,7 @@ class AndroidGoogleAuth(private val activity: Activity) {
             }
             throw Exception("Credential Manager did not return Google ID token.")
         } catch (_: Exception) {
-            // Fallback to Google OAuth Web Provider via Firebase Auth (works on all Android devices)
+            // Fallback to Google OAuth Web Provider via Firebase Auth
             try {
                 val provider = OAuthProvider.newBuilder("google.com")
                     .addCustomParameter("hd", "s.ubaguio.edu")
@@ -75,7 +75,17 @@ class AndroidGoogleAuth(private val activity: Activity) {
                 )
             } catch (e: Exception) {
                 try { Firebase.auth.signOut() } catch (_: Exception) {}
-                Result.failure(e)
+                val msg = e.message.orEmpty()
+                if (msg.contains("s.ubaguio.edu", ignoreCase = true) ||
+                    msg.contains("Access Denied", ignoreCase = true) ||
+                    msg.contains("Must use", ignoreCase = true) ||
+                    msg.contains("internal error", ignoreCase = true) ||
+                    msg.contains("provider", ignoreCase = true)
+                ) {
+                    Result.failure(Exception("Access Denied ! Must use university of Baguio student email."))
+                } else {
+                    Result.failure(e)
+                }
             }
         }
     }
