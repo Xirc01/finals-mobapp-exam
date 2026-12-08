@@ -233,6 +233,9 @@ class AppState(
         date: String,
         time: String
     ): String {
+        require(tutor.acceptingRequests) {
+            "${tutor.name} is currently not accepting new requests at the moment."
+        }
         require(!hasPendingRequestWithTutor(tutor)) {
             "You already have a pending request with ${tutor.name}. Please wait for them to respond."
         }
