@@ -213,6 +213,26 @@ class AppState(
     fun updateAcceptingRequests(accepting: Boolean) {
         acceptingRequests = accepting
         storage.put(KEY_ACCEPTING, accepting.toString())
+        val syncKey = userEmail.ifBlank { name }
+        if (syncKey.isNotBlank()) {
+            FirestoreSync.syncTutorProfile(
+                email = syncKey,
+                name = name,
+                bio = tutorBio,
+                subjects = tutorSubjects,
+                availability = tutorAvailability,
+                mode = tutorMode,
+                acceptingRequests = accepting
+            )
+        }
+        tutors = tutors.map { tutor ->
+            if (tutor.id == SELF_TUTOR_ID || tutor.name.equals(name, ignoreCase = true) || tutor.id.equals(userEmail.trim().lowercase().replace(".", "_"), ignoreCase = true)) {
+                tutor.copy(acceptingRequests = accepting)
+            } else {
+                tutor
+            }
+        }
+        tutorRepository.saveTutors(tutors)
     }
 
     fun updateTheme(dark: Boolean) {
