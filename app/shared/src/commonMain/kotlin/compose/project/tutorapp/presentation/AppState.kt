@@ -169,7 +169,14 @@ class AppState(
 
     fun updateTutorProfile(bio: String, subjects: List<String>, availability: String, mode: String) {
         val cleanSubjects = subjects.map(String::trim).filter(String::isNotEmpty).distinct()
-        updateTutorProfileUseCase(name, bio, cleanSubjects, availability, mode)
+        updateTutorProfileUseCase(
+            name,
+            bio,
+            cleanSubjects,
+            availability,
+            mode,
+            acceptingRequests
+        )
         tutorBio = bio.trim()
         tutorSubjects = cleanSubjects
         tutorAvailability = availability.trim().ifBlank { "Message me to find a time" }
@@ -181,7 +188,15 @@ class AppState(
         tutors = getTutors()
         val syncKey = userEmail.ifBlank { name }
         if (syncKey.isNotBlank()) {
-            FirestoreSync.syncTutorProfile(syncKey, name, tutorBio, cleanSubjects, tutorAvailability, tutorMode)
+            FirestoreSync.syncTutorProfile(
+                syncKey,
+                name,
+                tutorBio,
+                cleanSubjects,
+                tutorAvailability,
+                tutorMode,
+                acceptingRequests
+            )
         }
     }
 
@@ -213,6 +228,34 @@ class AppState(
     fun updateAcceptingRequests(accepting: Boolean) {
         acceptingRequests = accepting
         storage.put(KEY_ACCEPTING, accepting.toString())
+        val currentTutor = tutors.firstOrNull { it.id == SELF_TUTOR_ID }
+        val updatedTutor = (currentTutor ?: Tutor(
+            id = SELF_TUTOR_ID,
+            name = name,
+            school = "University of Baguio",
+            subjects = tutorSubjects,
+            rating = "Peer Tutor",
+            bio = tutorBio,
+            availability = tutorAvailability.ifBlank { "Message me to find a time" },
+            mode = tutorMode
+        )).copy(acceptingRequests = accepting)
+        tutors = tutors.map { tutor ->
+            if (tutor.id == SELF_TUTOR_ID) updatedTutor else tutor
+        }
+        tutorRepository.saveTutors(tutors)
+
+        val syncKey = userEmail.ifBlank { name }
+        if (syncKey.isNotBlank()) {
+            FirestoreSync.syncTutorProfile(
+                syncKey,
+                updatedTutor.name,
+                updatedTutor.bio,
+                updatedTutor.subjects,
+                updatedTutor.availability,
+                updatedTutor.mode,
+                accepting
+            )
+        }
     }
 
     fun updateTheme(dark: Boolean) {

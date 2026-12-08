@@ -161,6 +161,24 @@ class AppStateTest {
         assertEquals(RequestStatus.ACCEPTED, state.requests.single().status)
     }
 
+    @Test
+    fun disabledTutorCannotReceiveNewRequests() {
+        val state = AppContainer.createAppState(MemoryStorage())
+        state.start(UserRole.TUTOR, "Maya")
+        state.updateTutorProfile(
+            bio = "Math tutor",
+            subjects = listOf("Mathematics"),
+            availability = "Mon-Fri, 3-5 PM",
+            mode = "Online"
+        )
+        state.updateAcceptingRequests(false)
+
+        val disabledTutor = state.tutor("self")!!
+        assertFailsWith<IllegalArgumentException> {
+            state.submitRequest(disabledTutor, "Mathematics", "Limits", "", "Tomorrow", "3:00 PM")
+        }
+    }
+
     private class MemoryStorage : AppStorage {
         private val values = mutableMapOf<String, String>()
 

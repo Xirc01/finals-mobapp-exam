@@ -1,0 +1,171 @@
+{
+  "input": "C:\\Users\\guzma\\TESTINGMOBAPP\\testnumbawan\\Peer_Tutor_Test_Cases_Expanded.docx",
+  "fonts_by_char_count": {
+    "Times New Roman": 43403,
+    "Courier New": 236
+  },
+  "direct_run_formatting_runs": 1416,
+  "direct_paragraph_formatting_paragraphs": 1516,
+  "heading_like_paragraphs_not_heading_style": [
+    {
+      "para_index": 2,
+      "text": "Tester (QA): [fill in]  Group: [fill in]  Test plan: docs/qa/test-plan.md",
+      "style": "Body Text"
+    },
+    {
+      "para_index": 60,
+      "text": "Screen",
+      "style": "Normal"
+    },
+    {
+      "para_index": 61,
+      "text": "Test cases",
+      "style": "Normal"
+    },
+    {
+      "para_index": 94,
+      "text": "ID",
+      "style": "Normal"
+    },
+    {
+      "para_index": 95,
+      "text": "Role",
+      "style": "Normal"
+    },
+    {
+      "para_index": 96,
+      "text": "Pri",
+      "style": "Normal"
+    },
+    {
+      "para_index": 97,
+      "text": "Title",
+      "style": "Normal"
+    },
+    {
+      "para_index": 98,
+      "text": "Pre-conditions and steps",
+      "style": "Normal"
+    },
+    {
+      "para_index": 99,
+      "text": "Expected result",
+      "style": "Normal"
+    },
+    {
+      "para_index": 100,
+      "text": "Result",
+      "style": "Normal"
+    },
+    {
+      "para_index": 101,
+      "text": "Bug ID",
+      "style": "Normal"
+    },
+    {
+      "para_index": 212,
+      "text": "ID",
+      "style": "Normal"
+    },
+    {
+      "para_index": 213,
+      "text": "Role",
+      "style": "Normal"
+    },
+    {
+      "para_index": 214,
+      "text": "Pri",
+      "style": "Normal"
+    },
+    {
+      "para_index": 215,
+      "text": "Title",
+      "style": "Normal"
+    },
+    {
+      "para_index": 216,
+      "text": "Pre-conditions and steps",
+      "style": "Normal"
+    },
+    {
+      "para_index": 217,
+      "text": "Expected result",
+      "style": "Normal"
+    },
+    {
+      "para_index": 218,
+      "text": "Result",
+      "style": "Normal"
+    },
+    {
+      "para_index": 219,
+      "text": "Bug ID",
+      "style": "Normal"
+    },
+    {
+      "para_index": 275,
+      "text": "ID",
+      "style": "Normal"
+    }
+  ],
+  "examples": {
+    "direct_run_formatting": [
+      {
+        "para_index": 2,
+        "run_text": "Tester (QA):",
+        "style": "Body Text"
+      },
+      {
+        "para_index": 2,
+        "run_text": " [fill in]  ",
+        "style": "Body Text"
+      },
+      {
+        "para_index": 2,
+        "run_text": "Group:",
+        "style": "Body Text"
+      },
+      {
+        "para_index": 2,
+        "run_text": " [fill in]  ",
+        "style": "Body Text"
+      },
+      {
+        "para_index": 2,
+        "run_text": "Test plan:",
+        "style": "Body Text"
+      }
+    ],
+    "direct_paragraph_formatting": [
+      {
+        "para_index": 19,
+        "text": "",
+        "style": "Normal"
+      },
+      {
+        "para_index": 21,
+        "text": "",
+        "style": "Normal"
+      },
+      {
+        "para_index": 23,
+        "text": "",
+        "style": "Normal"
+      },
+      {
+        "para_index": 25,
+        "text": "",
+        "style": "Normal"
+      },
+      {
+        "para_index": 27,
+        "text": "",
+        "style": "Normal"
+      }
+    ]
+  },
+  "notes": [
+    "Direct formatting is not always wrong, but it often causes inconsistent output when templates change.",
+    "Heading-like paragraphs not using Heading styles can break TOC and accessibility."
+  ]
+}

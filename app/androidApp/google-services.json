@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "639061772915-u9mqr80qh4kkm7pdoi1cjj0dhnk8rqkr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mobapp.tutor",
+            "certificate_hash": "2eadcac2056f3a58b08892a3ab5457d810d23592"
+          }
+        },
+        {
           "client_id": "639061772915-7qvi9d9ans4j06du3ic70rqrcigficd2.apps.googleusercontent.com",
           "client_type": 3
         }
