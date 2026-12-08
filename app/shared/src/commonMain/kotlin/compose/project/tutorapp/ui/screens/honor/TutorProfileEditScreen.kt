@@ -22,8 +22,7 @@ import compose.project.tutorapp.ui.components.*
 fun TutorProfileEditScreen(
     state: AppState,
     errorMessage: String,
-    onSave: (String, List<String>, String, String) -> Unit,
-    onSignOut: () -> Unit
+    onSave: (String, List<String>, String, String) -> Unit
 ) {
     var bio by remember { mutableStateOf(state.tutorBio) }
     var newSubjectInput by remember { mutableStateOf("") }
@@ -34,13 +33,8 @@ fun TutorProfileEditScreen(
     val allDays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     val initialAvailability = state.tutorAvailability.ifBlank { "Mon, Wed, Fri · 9:00 AM - 5:00 PM" }
     val initialDays = allDays.filter { initialAvailability.contains(it, ignoreCase = true) }.toSet()
-    val defaultDays = if (state.tutorAvailability.isBlank() && initialDays.isEmpty()) {
-        setOf("Mon", "Wed", "Fri")
-    } else {
-        initialDays
-    }
-
-    var selectedDays by remember { mutableStateOf(defaultDays) }
+    
+    var selectedDays by remember { mutableStateOf(if (initialDays.isEmpty()) setOf("Mon", "Wed", "Fri") else initialDays) }
     var startTime by remember { mutableStateOf("9:00 AM") }
     var endTime by remember { mutableStateOf("5:00 PM") }
 
@@ -63,7 +57,7 @@ fun TutorProfileEditScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(modifier = Modifier.weight(1f)) {
-                AppField("Add a subject (e.g.  PROGIT1, DATASG1)", newSubjectInput, { newSubjectInput = it }, singleLine = true)
+                AppField("Add a subject (e.g. AI Prompting, Physics)", newSubjectInput, { newSubjectInput = it }, singleLine = true)
             }
             Button(
                 onClick = {
@@ -209,10 +203,6 @@ fun TutorProfileEditScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Save changes")
-        }
-
-        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
-            Text("Sign out")
         }
     }
 }

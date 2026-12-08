@@ -32,12 +32,12 @@ actual object FirestoreSync {
             val responseCode = conn.responseCode
             conn.disconnect()
             when (responseCode) {
-                404 -> false // Account deleted from Firebase Console
-                200 -> true  // Active account in database
+                404 -> false
+                200 -> true
                 else -> true
             }
         } catch (_: Exception) {
-            true // Network/Wi-Fi off, keep logged in for offline mode!
+            true
         }
     }
 
@@ -46,24 +46,17 @@ actual object FirestoreSync {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val docId = email.trim().lowercase().replace(".", "_")
+                val url = URI.create("$BASE_URL/users/$docId?key=$API_KEY").toURL()
                 val jsonBody = """
                     {
-                      "writes": [{
-                        "update": {
-                          "name": "projects/$PROJECT_ID/databases/(default)/documents/users/$docId",
-                          "fields": {
-                            "email": { "stringValue": "${email.jsonEscaped()}" },
-                            "displayName": { "stringValue": "${name.jsonEscaped()}" },
-                            "role": { "stringValue": "${(role ?: "STUDENT").jsonEscaped()}" }
-                          }
-                        },
-                        "updateMask": {
-                          "fieldPaths": ["email", "displayName", "role"]
-                        }
-                      }]
+                      "fields": {
+                        "email": { "stringValue": "$email" },
+                        "displayName": { "stringValue": "$name" },
+                        "role": { "stringValue": "${(role ?: "STUDENT").jsonEscaped()}" }
+                      }
                     }
                 """.trimIndent()
-                sendHttpRequest(URI.create("$BASE_URL:commit?key=$API_KEY").toURL(), jsonBody)
+                sendHttpRequest(url, jsonBody, "PATCH")
             } catch (e: Exception) {
                 println("FIRESTORE_USER_SYNC_ERROR: ${e.message}")
             }
@@ -79,32 +72,27 @@ actual object FirestoreSync {
         mode: String,
         acceptingRequests: Boolean
     ) {
-        if (email.isBlank()) return
+        val cleanKey = email.ifBlank { name }.trim()
+        if (cleanKey.isBlank()) return
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val docId = email.trim().lowercase().replace(".", "_")
-                val documentName =
-                    "projects/$PROJECT_ID/databases/(default)/documents/tutors/${docId.jsonEscaped()}"
+                val docId = cleanKey.lowercase().replace(".", "_").replace(" ", "_")
+                val url = URI.create("$BASE_URL/tutors/$docId?key=$API_KEY").toURL()
                 val jsonBody = """
                     {
-                      "writes": [{
-                        "update": {
-                          "name": "$documentName",
-                          "fields": {
-                            "id": { "stringValue": "${docId.jsonEscaped()}" },
-                            "email": { "stringValue": "${email.jsonEscaped()}" },
-                            "name": { "stringValue": "${name.jsonEscaped()}" },
-                            "bio": { "stringValue": "${bio.jsonEscaped()}" },
-                            "availability": { "stringValue": "${availability.jsonEscaped()}" },
-                            "mode": { "stringValue": "${mode.jsonEscaped()}" },
-                            "subjects": { "stringValue": "${subjects.joinToString(", ").jsonEscaped()}" },
-                            "acceptingRequests": { "booleanValue": $acceptingRequests }
-                          }
-                        }
-                      }]
+                      "fields": {
+                        "id": { "stringValue": "$docId" },
+                        "email": { "stringValue": "$email" },
+                        "name": { "stringValue": "$name" },
+                        "bio": { "stringValue": "$bio" },
+                        "availability": { "stringValue": "$availability" },
+                        "mode": { "stringValue": "$mode" },
+                        "subjects": { "stringValue": "${subjects.joinToString(", ")}" },
+                        "acceptingRequests": { "booleanValue": $acceptingRequests }
+                      }
                     }
                 """.trimIndent()
-                sendHttpRequest(URI.create("$BASE_URL:commit?key=$API_KEY").toURL(), jsonBody)
+                sendHttpRequest(url, jsonBody, "PATCH")
             } catch (e: Exception) {
                 println("FIRESTORE_TUTOR_SYNC_ERROR: ${e.message}")
             }
@@ -112,33 +100,57 @@ actual object FirestoreSync {
     }
 
     actual suspend fun fetchRegisteredTutors(): List<Tutor> = withContext(Dispatchers.IO) {
-        val registeredTutors = mutableListOf<Tutor>()
-        val tutorProfiles = mutableListOf<Tutor>()
-        val usersUrl = URI.create("$BASE_URL/users?key=$API_KEY").toURL()
-        val connUsers = usersUrl.openConnection() as HttpURLConnection
-        connUsers.requestMethod = "GET"
-        try {
-            check(connUsers.responseCode == 200) { "Couldn't load registered users." }
-            val json = connUsers.inputStream.bufferedReader().use { it.readText() }
-            registeredTutors.addAll(parseUsersFromResponse(json))
-        } finally {
-            connUsers.disconnect()
-        }
+        val userTutorsMap = mutableMapOf<String, Tutor>()
 
-        val tutorsUrl = URI.create("$BASE_URL/tutors?key=$API_KEY").toURL()
-        val connTutors = tutorsUrl.openConnection() as HttpURLConnection
-        connTutors.requestMethod = "GET"
         try {
-            check(connTutors.responseCode == 200) { "Couldn't load tutor profiles." }
-            val json = connTutors.inputStream.bufferedReader().use { it.readText() }
-            tutorProfiles.addAll(parseTutorsFromResponse(json))
-        } finally {
-            connTutors.disconnect()
-        }
-        val profilesById = tutorProfiles.associateBy { it.id.lowercase() }
-        registeredTutors
-            .map { tutor -> profilesById[tutor.id.lowercase()] ?: tutor }
-            .distinctBy { it.id.lowercase() }
+            // 1. Fetch active users with role == TUTOR from users collection
+            val usersUrl = URI.create("$BASE_URL/users?key=$API_KEY").toURL()
+            val connUsers = usersUrl.openConnection() as HttpURLConnection
+            connUsers.requestMethod = "GET"
+            if (connUsers.responseCode == 200) {
+                val json = connUsers.inputStream.bufferedReader().use { it.readText() }
+                connUsers.disconnect()
+                parseUsersWithDetails(json).first.forEach { tutor ->
+                    if (tutor.id.isNotBlank()) userTutorsMap[tutor.id.lowercase()] = tutor
+                    if (tutor.name.isNotBlank()) userTutorsMap[tutor.name.lowercase()] = tutor
+                }
+            } else {
+                connUsers.disconnect()
+            }
+
+            // 2. Enrich with saved tutor profiles from tutors collection
+            val tutorsUrl = URI.create("$BASE_URL/tutors?key=$API_KEY").toURL()
+            val connTutors = tutorsUrl.openConnection() as HttpURLConnection
+            connTutors.requestMethod = "GET"
+            if (connTutors.responseCode == 200) {
+                val json = connTutors.inputStream.bufferedReader().use { it.readText() }
+                connTutors.disconnect()
+                val tutorsFromCollection = parseTutorsFromResponse(json)
+                for (detailedTutor in tutorsFromCollection) {
+                    val keyById = detailedTutor.id.trim().lowercase()
+                    val keyByName = detailedTutor.name.trim().lowercase()
+                    
+                    val existing = userTutorsMap[keyById] ?: userTutorsMap[keyByName]
+
+                    if (existing != null) {
+                        val enriched = existing.copy(
+                            subjects = if (detailedTutor.subjects.isNotEmpty()) detailedTutor.subjects else existing.subjects,
+                            bio = detailedTutor.bio.ifBlank { existing.bio },
+                            availability = detailedTutor.availability.ifBlank { existing.availability },
+                            mode = detailedTutor.mode.ifBlank { existing.mode },
+                            acceptingRequests = detailedTutor.acceptingRequests
+                        )
+                        userTutorsMap[existing.id.lowercase()] = enriched
+                        userTutorsMap[existing.name.lowercase()] = enriched
+                    } else if (detailedTutor.name.isNotBlank()) {
+                        userTutorsMap[keyById.ifBlank { keyByName }] = detailedTutor
+                    }
+                }
+            } else {
+                connTutors.disconnect()
+            }
+        } catch (_: Exception) {}
+        userTutorsMap.values.distinctBy { it.name.lowercase() }
     }
 
     actual suspend fun fetchRequestsFromFirestore(): List<TutorRequest> = withContext(Dispatchers.IO) {
@@ -162,28 +174,26 @@ actual object FirestoreSync {
     actual fun syncRequest(request: TutorRequest) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val fields = mapOf(
-                    "id" to request.id,
-                    "studentName" to request.studentName,
-                    "tutorId" to request.tutorId,
-                    "tutorName" to request.tutorName,
-                    "subject" to request.subject,
-                    "topic" to request.topic,
-                    "details" to request.details,
-                    "preferredTime" to request.preferredTime,
-                    "status" to request.status.name,
-                    "declineReason" to request.declineReason,
-                    "transactionId" to request.transactionId,
-                    "studentId" to request.studentId
-                )
-                val encodedFields = fields.entries.joinToString(",") { (key, value) ->
-                    "\"${key.jsonEscaped()}\":{\"stringValue\":\"${value.jsonEscaped()}\"}"
-                }
-                val createdAtField = "\"createdAt\":{\"integerValue\":\"${request.createdAt}\"}"
-                val documentName =
-                    "projects/$PROJECT_ID/databases/(default)/documents/requests/${request.id.jsonEscaped()}"
-                val jsonBody = """{"writes":[{"update":{"name":"$documentName","fields":{$encodedFields,$createdAtField}}}]}"""
-                sendHttpRequest(URI.create("$BASE_URL:commit?key=$API_KEY").toURL(), jsonBody)
+                val docId = request.id.trim().replace(".", "_")
+                val url = URI.create("$BASE_URL/requests/$docId?key=$API_KEY").toURL()
+                val jsonBody = """
+                    {
+                      "fields": {
+                        "id": { "stringValue": "${request.id.jsonEscaped()}" },
+                        "studentName": { "stringValue": "${request.studentName.jsonEscaped()}" },
+                        "tutorId": { "stringValue": "${request.tutorId.jsonEscaped()}" },
+                        "tutorName": { "stringValue": "${request.tutorName.jsonEscaped()}" },
+                        "subject": { "stringValue": "${request.subject.jsonEscaped()}" },
+                        "topic": { "stringValue": "${request.topic.jsonEscaped()}" },
+                        "details": { "stringValue": "${request.details.jsonEscaped()}" },
+                        "preferredTime": { "stringValue": "${request.preferredTime.jsonEscaped()}" },
+                        "status": { "stringValue": "${request.status.name.jsonEscaped()}" },
+                        "declineReason": { "stringValue": "${request.declineReason.jsonEscaped()}" },
+                        "transactionId": { "stringValue": "${request.transactionId.jsonEscaped()}" }
+                      }
+                    }
+                """.trimIndent()
+                sendHttpRequest(url, jsonBody, "PATCH")
             } catch (e: Exception) {
                 println("FIRESTORE_REQUEST_SYNC_ERROR: ${e.message}")
             }
@@ -206,9 +216,7 @@ actual object FirestoreSync {
                         details = document.get("details"),
                         preferredTime = document.get("preferredTime"),
                         status = RequestStatus.valueOf(document.get("status")),
-                        declineReason = document.get("declineReason"),
-                        createdAt = runCatching { document.get<Long>("createdAt") }.getOrDefault(0L),
-                        studentId = runCatching { document.get<String>("studentId") }.getOrDefault("")
+                        declineReason = document.get("declineReason")
                     )
                 }
             }
@@ -221,67 +229,70 @@ actual object FirestoreSync {
         }
     }
 
-    private fun sendHttpRequest(url: URL, jsonBody: String) {
+    private fun sendHttpRequest(url: URL, jsonBody: String, method: String = "POST") {
         val conn = url.openConnection() as HttpURLConnection
-        conn.requestMethod = "POST"
+        try {
+            conn.requestMethod = method
+        } catch (_: Exception) {
+            conn.requestMethod = "POST"
+            conn.setRequestProperty("X-HTTP-Method-Override", method)
+        }
         conn.setRequestProperty("Content-Type", "application/json")
         conn.doOutput = true
         conn.outputStream.use { os ->
             os.write(jsonBody.toByteArray(Charsets.UTF_8))
         }
         val responseCode = conn.responseCode
-        println("FIRESTORE_SYNC_HTTP: POST ${url.path} -> Response $responseCode")
+        println("FIRESTORE_SYNC_HTTP: $method ${url.path} -> Response $responseCode")
         conn.disconnect()
     }
 
-    private fun parseUsersFromResponse(json: String): List<Tutor> {
+    private fun parseUsersWithDetails(json: String): Triple<List<Tutor>, Set<String>, Set<String>> {
         val tutors = mutableListOf<Tutor>()
+        val activeIds = mutableSetOf<String>()
+        val activeNames = mutableSetOf<String>()
         try {
-            val docs = json.split("{\n      \"name\": \"")
+            val docs = json.split("projects/$PROJECT_ID/databases/(default)/documents/users/")
             for (doc in docs.drop(1)) {
-                val role = doc.substringAfter("\"role\": {\n          \"stringValue\": \"").substringBefore("\"")
-                if (role.equals("TUTOR", ignoreCase = true)) {
-                    val email = doc.substringAfter("\"email\": {\n          \"stringValue\": \"").substringBefore("\"")
-                    val name = doc.substringAfter("\"displayName\": {\n          \"stringValue\": \"").substringBefore("\"")
-                    val docId = email.trim().lowercase().replace(".", "_")
-                    
-                    if (name.isNotBlank() && !name.startsWith("{")) {
-                        tutors.add(
-                            Tutor(
-                                id = docId,
-                                name = name,
-                                school = "University of Baguio",
-                                subjects = listOf("Mathematics", "Physics", "Computer Science"),
-                                rating = "5.0",
-                                bio = "Registered Peer Tutor at UB.",
-                                availability = "Mon, Wed, Fri · 9:00 AM - 5:00 PM",
-                                mode = "Both"
-                            )
+                val email = extractField(doc, "email")
+                val name = extractField(doc, "displayName")
+                val role = extractField(doc, "role")
+                val docId = email.trim().lowercase().replace(".", "_")
+
+                if (docId.isNotBlank()) activeIds.add(docId)
+                if (name.isNotBlank()) activeNames.add(name)
+
+                if (role.equals("TUTOR", ignoreCase = true) && name.isNotBlank()) {
+                    tutors.add(
+                        Tutor(
+                            id = docId,
+                            name = name,
+                            school = "UB - Peer Tutor",
+                            subjects = emptyList(),
+                            rating = "5.0",
+                            bio = "Registered Peer Tutor at UB.",
+                            availability = "Mon, Wed, Fri · 9:00 AM - 5:00 PM",
+                            mode = "Both"
                         )
-                    }
+                    )
                 }
             }
         } catch (_: Exception) {}
-        return tutors
+        return Triple(tutors, activeIds, activeNames)
     }
 
     private fun parseTutorsFromResponse(json: String): List<Tutor> {
         val tutors = mutableListOf<Tutor>()
         try {
-            val docs = json.split("{\n      \"name\": \"")
+            val docs = json.split("projects/$PROJECT_ID/databases/(default)/documents/tutors/")
             for (doc in docs.drop(1)) {
-                val id = doc.substringAfter("\"id\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val name = doc.substringAfter("\"name\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val bio = doc.substringAfter("\"bio\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val availability = doc.substringAfter("\"availability\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val mode = doc.substringAfter("\"mode\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val subStr = doc.substringAfter("\"subjects\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val acceptingStr = doc.substringAfter("\"acceptingRequests\": {\n          \"booleanValue\": ", "")
-                    .substringBefore("\n")
-                    .substringBefore(",")
-                    .substringBefore("}")
-                    .trim()
-                val acceptingRequests = acceptingStr != "false"
+                val id = extractField(doc, "id").ifBlank { doc.substringBefore("\"") }
+                val name = extractField(doc, "name")
+                val bio = extractField(doc, "bio")
+                val availability = extractField(doc, "availability")
+                val mode = extractField(doc, "mode")
+                val subStr = extractField(doc, "subjects")
+                val acceptingRequests = extractFieldBoolean(doc, "acceptingRequests")
                 val subjects = subStr.split(",").map { it.trim() }.filter { it.isNotBlank() }
 
                 if (name.isNotBlank() && id.isNotBlank()) {
@@ -290,7 +301,7 @@ actual object FirestoreSync {
                             id = id,
                             name = name,
                             school = "UB - Peer Tutor",
-                            subjects = if (subjects.isEmpty()) listOf("Peer Tutoring") else subjects,
+                            subjects = subjects,
                             rating = "5.0",
                             bio = bio.ifBlank { "Registered Peer Tutor at UB." },
                             availability = availability.ifBlank { "Mon, Wed, Fri · 9:00 AM - 5:00 PM" },
@@ -307,27 +318,24 @@ actual object FirestoreSync {
     private fun parseRequestsFromResponse(json: String): List<TutorRequest> {
         val requests = mutableListOf<TutorRequest>()
         try {
-            val docs = json.split("{\n      \"name\": \"")
+            val docs = json.split("projects/$PROJECT_ID/databases/(default)/documents/requests/")
             for (doc in docs.drop(1)) {
-                val id = doc.substringAfter("\"id\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val studentName = doc.substringAfter("\"studentName\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val tutorId = doc.substringAfter("\"tutorId\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val tutorName = doc.substringAfter("\"tutorName\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val subject = doc.substringAfter("\"subject\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val topic = doc.substringAfter("\"topic\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val details = doc.substringAfter("\"details\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val preferredTime = doc.substringAfter("\"preferredTime\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val statusStr = doc.substringAfter("\"status\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val declineReason = doc.substringAfter("\"declineReason\": {\n          \"stringValue\": \"").substringBefore("\"")
-                val createdAtStr = doc.substringAfter("\"createdAt\": {\n          \"integerValue\": \"").substringBefore("\"")
-                val studentId = doc.substringAfter("\"studentId\": {\n          \"stringValue\": \"", "").substringBefore("\"")
+                val id = extractField(doc, "id").ifBlank { doc.substringBefore("\"") }
+                val studentName = extractField(doc, "studentName")
+                val tutorId = extractField(doc, "tutorId")
+                val tutorName = extractField(doc, "tutorName")
+                val subject = extractField(doc, "subject")
+                val topic = extractField(doc, "topic")
+                val details = extractField(doc, "details")
+                val preferredTime = extractField(doc, "preferredTime")
+                val statusStr = extractField(doc, "status")
+                val declineReason = extractField(doc, "declineReason")
+                val transactionId = extractField(doc, "transactionId")
 
-                val status = runCatching { RequestStatus.valueOf(statusStr) }
+                val status = runCatching { RequestStatus.valueOf(statusStr.trim().uppercase()) }
                     .getOrDefault(RequestStatus.OPEN)
 
-                val createdAt = createdAtStr.toLongOrNull() ?: 0L
-
-                if (id.isNotBlank() && studentName.isNotBlank() && !id.startsWith("{")) {
+                if (id.isNotBlank() && studentName.isNotBlank()) {
                     requests.add(
                         TutorRequest(
                             id = id,
@@ -340,14 +348,25 @@ actual object FirestoreSync {
                             preferredTime = preferredTime,
                             status = status,
                             declineReason = declineReason,
-                            createdAt = createdAt,
-                            studentId = studentId
+                            transactionId = transactionId
                         )
                     )
                 }
             }
         } catch (_: Exception) {}
         return requests
+    }
+
+    private fun extractField(jsonBlock: String, fieldName: String): String {
+        val pattern = "\"$fieldName\"\\s*:\\s*\\{\\s*\"stringValue\"\\s*:\\s*\"([^\"]*)\""
+        val match = Regex(pattern).find(jsonBlock)
+        return match?.groupValues?.get(1)?.trim() ?: ""
+    }
+
+    private fun extractFieldBoolean(jsonBlock: String, fieldName: String): Boolean {
+        val pattern = "\"$fieldName\"\\s*:\\s*\\{\\s*\"booleanValue\"\\s*:\\s*(true|false)"
+        val match = Regex(pattern, RegexOption.IGNORE_CASE).find(jsonBlock)
+        return match?.groupValues?.get(1)?.lowercase() != "false"
     }
 
     private fun String.jsonEscaped(): String = buildString {
@@ -357,7 +376,7 @@ actual object FirestoreSync {
                 '\\' -> append("\\\\")
                 '\b' -> append("\\b")
                 '\u000C' -> append("\\f")
-                '\n' -> append("\\n")
+                '\n' -> append("\\r")
                 '\r' -> append("\\r")
                 '\t' -> append("\\t")
                 else -> if (character < ' ') {

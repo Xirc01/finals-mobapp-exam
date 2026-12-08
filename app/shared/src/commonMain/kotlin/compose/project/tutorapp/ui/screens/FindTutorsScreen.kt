@@ -32,7 +32,6 @@ fun FindTutorsScreen(tutors: List<Tutor>, sort: TutorSort, onTutor: (Tutor) -> U
     var selectedSubject by remember { mutableStateOf("All subjects") }
     var selectedDay by remember { mutableStateOf("Any day") }
     var selectedMode by remember { mutableStateOf("Any mode") }
-    var availableOnly by remember { mutableStateOf(false) }
 
     val subjects = listOf("All subjects") + tutors.flatMap { it.subjects }.distinct().sorted()
     val days = listOf("Any day", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -46,7 +45,6 @@ fun FindTutorsScreen(tutors: List<Tutor>, sort: TutorSort, onTutor: (Tutor) -> U
         .filter { tutor ->
             matchesMode(tutor.mode, selectedMode)
         }
-        .filter { tutor -> !availableOnly || RequestValidator.isTutorAcceptingRequests(tutor) }
         .filter { tutor ->
             query.isBlank() || tutor.name.contains(query, true) ||
                     tutor.subjects.any { it.contains(query, true) }
@@ -71,9 +69,6 @@ fun FindTutorsScreen(tutors: List<Tutor>, sort: TutorSort, onTutor: (Tutor) -> U
             FilterDropdown("Subject", selectedSubject, subjects) { selectedSubject = it }
             FilterDropdown("Day", selectedDay, days) { selectedDay = it }
             FilterDropdown("Mode", selectedMode, modes) { selectedMode = it }
-            OutlinedButton(onClick = { availableOnly = !availableOnly }) {
-                Text(if (availableOnly) "Accepting ✓" else "Accepting")
-            }
         }
         Text(
             "${filtered.size} peer tutor${if (filtered.size == 1) "" else "s"} ready to help",

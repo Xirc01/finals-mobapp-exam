@@ -500,11 +500,6 @@ fun App() {
                             confirmationTitle = "Profile updated"
                             confirmationMessage = "Your tutor profile changes have been saved."
                         }
-                    },
-                    onSignOut = {
-                        state.signOut()
-                        backStack.clear()
-                        navigate(AppScreen.Login, addToBackStack = false)
                     }
                 )
             }
