@@ -239,7 +239,6 @@ class AppState(
         val request = submitRequestUseCase(
             studentName = name,
             tutor = tutor,
-            acceptingRequests = acceptingRequests,
             subject = subject,
             topic = topic,
             details = details,

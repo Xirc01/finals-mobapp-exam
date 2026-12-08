@@ -11,7 +11,6 @@ class SubmitRequestUseCase(private val repository: RequestRepository) {
     operator fun invoke(
         studentName: String,
         tutor: Tutor,
-        acceptingRequests: Boolean,
         subject: String,
         topic: String,
         details: String,
@@ -19,7 +18,7 @@ class SubmitRequestUseCase(private val repository: RequestRepository) {
         time: String,
         studentId: String = ""
     ): TutorRequest {
-        RequestValidator.validateSubmission(tutor, acceptingRequests, subject, topic, details, date, time)
+        RequestValidator.validateSubmission(tutor, subject, topic, details, date, time)
         val request = TutorRequest(
             id = repository.nextRequestId(),
             studentName = studentName,

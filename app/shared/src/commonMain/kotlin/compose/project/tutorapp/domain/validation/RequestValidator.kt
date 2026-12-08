@@ -3,23 +3,21 @@ package compose.project.tutorapp.domain.validation
 import compose.project.tutorapp.domain.model.Tutor
 
 object RequestValidator {
-    fun isTutorAcceptingRequests(tutor: Tutor, localSelfAccepting: Boolean = true): Boolean =
+    fun isTutorAcceptingRequests(tutor: Tutor): Boolean =
         tutor.acceptingRequests &&
             !tutor.availability.equals("Not available", ignoreCase = true) &&
-            AvailabilityTimeSlots.fromAvailability(tutor.availability).isNotEmpty() &&
-            (tutor.id != "self" || localSelfAccepting)
+            AvailabilityTimeSlots.fromAvailability(tutor.availability).isNotEmpty()
 
     fun validateSubmission(
         tutor: Tutor,
-        acceptingRequests: Boolean,
         subject: String,
         topic: String,
         details: String,
         date: String,
         time: String
     ) {
-        require(isTutorAcceptingRequests(tutor, acceptingRequests)) {
-            "This tutor is not accepting new requests."
+        require(isTutorAcceptingRequests(tutor)) {
+            "${tutor.name} is currently not accepting new requests."
         }
         require(subject.isNotBlank()) { "Choose a subject." }
         require(topic.isNotBlank()) { "Add a topic for your request." }
