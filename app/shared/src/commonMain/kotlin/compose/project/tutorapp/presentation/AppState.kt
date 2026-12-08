@@ -169,7 +169,14 @@ class AppState(
 
     fun updateTutorProfile(bio: String, subjects: List<String>, availability: String, mode: String) {
         val cleanSubjects = subjects.map(String::trim).filter(String::isNotEmpty).distinct()
-        updateTutorProfileUseCase(name, bio, cleanSubjects, availability, mode)
+        updateTutorProfileUseCase(
+            name,
+            bio,
+            cleanSubjects,
+            availability,
+            mode,
+            acceptingRequests
+        )
         tutorBio = bio.trim()
         tutorSubjects = cleanSubjects
         tutorAvailability = availability.trim().ifBlank { "Message me to find a time" }
@@ -181,7 +188,15 @@ class AppState(
         tutors = getTutors()
         val syncKey = userEmail.ifBlank { name }
         if (syncKey.isNotBlank()) {
-            FirestoreSync.syncTutorProfile(syncKey, name, tutorBio, cleanSubjects, tutorAvailability, tutorMode)
+            FirestoreSync.syncTutorProfile(
+                syncKey,
+                name,
+                tutorBio,
+                cleanSubjects,
+                tutorAvailability,
+                tutorMode,
+                acceptingRequests
+            )
         }
     }
 
@@ -213,26 +228,34 @@ class AppState(
     fun updateAcceptingRequests(accepting: Boolean) {
         acceptingRequests = accepting
         storage.put(KEY_ACCEPTING, accepting.toString())
+        val currentTutor = tutors.firstOrNull { it.id == SELF_TUTOR_ID }
+        val updatedTutor = (currentTutor ?: Tutor(
+            id = SELF_TUTOR_ID,
+            name = name,
+            school = "University of Baguio",
+            subjects = tutorSubjects,
+            rating = "Peer Tutor",
+            bio = tutorBio,
+            availability = tutorAvailability.ifBlank { "Message me to find a time" },
+            mode = tutorMode
+        )).copy(acceptingRequests = accepting)
+        tutors = tutors.map { tutor ->
+            if (tutor.id == SELF_TUTOR_ID) updatedTutor else tutor
+        }
+        tutorRepository.saveTutors(tutors)
+
         val syncKey = userEmail.ifBlank { name }
         if (syncKey.isNotBlank()) {
             FirestoreSync.syncTutorProfile(
                 email = syncKey,
-                name = name,
-                bio = tutorBio,
-                subjects = tutorSubjects,
-                availability = tutorAvailability,
-                mode = tutorMode,
+                name = updatedTutor.name,
+                bio = updatedTutor.bio,
+                subjects = updatedTutor.subjects,
+                availability = updatedTutor.availability,
+                mode = updatedTutor.mode,
                 acceptingRequests = accepting
             )
         }
-        tutors = tutors.map { tutor ->
-            if (tutor.id == SELF_TUTOR_ID || tutor.name.equals(name, ignoreCase = true) || tutor.id.equals(userEmail.trim().lowercase().replace(".", "_"), ignoreCase = true)) {
-                tutor.copy(acceptingRequests = accepting)
-            } else {
-                tutor
-            }
-        }
-        tutorRepository.saveTutors(tutors)
     }
 
     fun updateTheme(dark: Boolean) {
@@ -253,12 +276,6 @@ class AppState(
         date: String,
         time: String
     ): String {
-        require(tutor.acceptingRequests) {
-            "${tutor.name} is currently not accepting new requests at the moment."
-        }
-        require(!hasPendingRequestWithTutor(tutor)) {
-            "You already have a pending request with ${tutor.name}. Please wait for them to respond."
-        }
         val request = submitRequestUseCase(
             studentName = name,
             tutor = tutor,
@@ -337,10 +354,17 @@ class AppState(
     fun hasTimeConflict(request: TutorRequest): Boolean = respondToRequest.hasTimeConflict(request)
 
     fun hasPendingRequestWithTutor(tutor: Tutor): Boolean =
-        requests.any { req ->
-            (req.tutorName.equals(tutor.name, ignoreCase = true) || req.tutorId.equals(tutor.id, ignoreCase = true)) &&
-            (if (userId.isNotBlank()) req.studentId == userId else req.studentName.equals(name, ignoreCase = true) || req.studentName.equals(userEmail, ignoreCase = true)) &&
-            req.status == RequestStatus.OPEN
+        requests.any { request ->
+            val belongsToTutor =
+                request.tutorName.equals(tutor.name, ignoreCase = true) ||
+                    request.tutorId.equals(tutor.id, ignoreCase = true)
+            val belongsToStudent = if (userId.isNotBlank()) {
+                request.studentId == userId
+            } else {
+                request.studentName.equals(name, ignoreCase = true) ||
+                    request.studentName.equals(userEmail, ignoreCase = true)
+            }
+            belongsToTutor && belongsToStudent && request.status == RequestStatus.OPEN
         }
 
     fun myRequests(): List<TutorRequest> = requests.filter {
