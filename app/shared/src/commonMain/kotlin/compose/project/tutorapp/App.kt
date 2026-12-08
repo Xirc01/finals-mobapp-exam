@@ -284,8 +284,9 @@ fun App() {
                     }
                 } else {
                     val canRequest = RequestValidator.isTutorAcceptingRequests(tutor, state.acceptingRequests)
+                    val hasPending = state.hasPendingRequestWithTutor(tutor)
                     AppPage("Tutor profile", back = { navigateBackTo(AppScreen.Tutors) }) {
-                        TutorProfileScreen(tutor, canRequest = canRequest) {
+                        TutorProfileScreen(tutor, canRequest = canRequest, hasPending = hasPending) {
                             navigate(AppScreen.RequestHelp)
                         }
                     }

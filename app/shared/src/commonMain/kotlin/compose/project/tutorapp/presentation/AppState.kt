@@ -233,6 +233,9 @@ class AppState(
         date: String,
         time: String
     ): String {
+        require(!hasPendingRequestWithTutor(tutor)) {
+            "You already have a pending request with ${tutor.name}. Please wait for them to respond."
+        }
         val request = submitRequestUseCase(
             studentName = name,
             tutor = tutor,
@@ -310,6 +313,13 @@ class AppState(
         }
 
     fun hasTimeConflict(request: TutorRequest): Boolean = respondToRequest.hasTimeConflict(request)
+
+    fun hasPendingRequestWithTutor(tutor: Tutor): Boolean =
+        requests.any { req ->
+            (req.tutorName.equals(tutor.name, ignoreCase = true) || req.tutorId.equals(tutor.id, ignoreCase = true)) &&
+            (if (userId.isNotBlank()) req.studentId == userId else req.studentName.equals(name, ignoreCase = true) || req.studentName.equals(userEmail, ignoreCase = true)) &&
+            req.status == RequestStatus.OPEN
+        }
 
     fun myRequests(): List<TutorRequest> = requests.filter {
         if (userId.isNotBlank()) it.studentId == userId
