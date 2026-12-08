@@ -283,9 +283,10 @@ fun App() {
                         EmptyState("Tutor not found", "Go back and choose a tutor from the list.")
                     }
                 } else {
-                    val canRequest = RequestValidator.isTutorAcceptingRequests(tutor, state.acceptingRequests)
+                    val canRequest = RequestValidator.isTutorAcceptingRequests(tutor)
+                    val hasPending = state.hasPendingRequestWithTutor(tutor)
                     AppPage("Tutor profile", back = { navigateBackTo(AppScreen.Tutors) }) {
-                        TutorProfileScreen(tutor, canRequest = canRequest) {
+                        TutorProfileScreen(tutor, canRequest = canRequest, hasPending = hasPending) {
                             navigate(AppScreen.RequestHelp)
                         }
                     }
@@ -299,7 +300,7 @@ fun App() {
                         EmptyState("Tutor not found", "Go back and choose a tutor from the list.")
                     }
                 } else {
-                    val canRequest = RequestValidator.isTutorAcceptingRequests(tutor, state.acceptingRequests)
+                    val canRequest = RequestValidator.isTutorAcceptingRequests(tutor)
                     AppPage("Request help", back = { navigate(AppScreen.TutorProfile) }) {
                         RequestHelpScreen(
                             tutor = tutor,

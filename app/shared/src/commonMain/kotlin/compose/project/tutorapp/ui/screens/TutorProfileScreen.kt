@@ -13,8 +13,13 @@ import compose.project.tutorapp.domain.model.Tutor
 import compose.project.tutorapp.ui.components.*
 
 @Composable
-fun TutorProfileScreen(tutor: Tutor, canRequest: Boolean, onRequest: () -> Unit) {
-    val isAccepting = tutor.acceptingRequests && canRequest
+fun TutorProfileScreen(
+    tutor: Tutor,
+    canRequest: Boolean,
+    hasPending: Boolean = false,
+    onRequest: () -> Unit
+) {
+    val isAccepting = tutor.acceptingRequests && canRequest && !hasPending
     PageContent {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -35,7 +40,20 @@ fun TutorProfileScreen(tutor: Tutor, canRequest: Boolean, onRequest: () -> Unit)
             }
         }
 
-        if (!isAccepting) {
+        if (hasPending) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "You already have a pending request with ${tutor.name}. Please wait for them to accept or decline before sending another request.",
+                    modifier = Modifier.padding(14.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        } else if (!canRequest || !tutor.acceptingRequests) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)),
                 modifier = Modifier.fillMaxWidth()
@@ -69,7 +87,11 @@ fun TutorProfileScreen(tutor: Tutor, canRequest: Boolean, onRequest: () -> Unit)
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                if (isAccepting) "Request help" else "Not accepting requests at the moment",
+                when {
+                    hasPending -> "Pending request awaiting response"
+                    !isAccepting -> "Not accepting requests at the moment"
+                    else -> "Request help"
+                },
                 modifier = Modifier.padding(vertical = 4.dp)
             )
         }
