@@ -8,12 +8,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import compose.project.tutorapp.domain.model.Tutor
 import compose.project.tutorapp.domain.validation.AvailabilityTimeSlots
 import compose.project.tutorapp.domain.validation.RequestDate
-import compose.project.tutorapp.domain.validation.RequestValidator
 import compose.project.tutorapp.ui.components.*
 
 @Composable
@@ -24,7 +24,14 @@ fun RequestHelpScreen(
     errorMessage: String,
     onSubmit: (String, String, String, String, String) -> Unit
 ) {
-    var subject by remember(tutor.id) { mutableStateOf(tutor.subjects.firstOrNull().orEmpty()) }
+    val tutorAvailable = tutor.acceptingRequests && canRequest
+    val tutorSubjects = remember(tutor.id, tutor.subjects) {
+        tutor.subjects.map(String::trim).filter(String::isNotEmpty).distinct()
+    }
+
+    var subject by remember(tutor.id, tutorSubjects) {
+        mutableStateOf(tutorSubjects.firstOrNull().orEmpty())
+    }
     var topic by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
     var time by remember { mutableStateOf("") }
@@ -34,7 +41,6 @@ fun RequestHelpScreen(
     val availableTimes = remember(tutor.id, tutor.availability) {
         AvailabilityTimeSlots.fromAvailability(tutor.availability)
     }
-    val tutorAvailable = canRequest && RequestValidator.isTutorAcceptingRequests(tutor)
     val todayEpochDay = RequestDate.todayEpochDay()
     val datePickerState = rememberDatePickerState(
         selectableDates = object : SelectableDates {
@@ -45,10 +51,40 @@ fun RequestHelpScreen(
 
     PageContent {
         InfoPanel("Requesting help from ${tutor.name}", "Complete the details below so your tutor can prepare.")
+
         if (!tutorAvailable) {
-            ErrorText("This tutor is currently not accepting new requests.")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "${tutor.name} is currently not accepting new requests at the moment.",
+                    modifier = Modifier.padding(14.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
-        FilterDropdown("Subject", subject, tutor.subjects) { subject = it }
+
+        SectionTitle("Select Subject")
+        if (tutorSubjects.isNotEmpty()) {
+            ChoiceRow(
+                choices = tutorSubjects,
+                selected = subject,
+                labels = tutorSubjects.associateWith { it }
+            ) { selected ->
+                subject = selected
+            }
+        } else {
+            Text(
+                "This tutor hasn't listed specific subjects yet. Enter the subject below:",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            AppField("Subject (e.g. AI Prompting, Mathematics)", subject, { subject = it }, singleLine = true)
+        }
+
         AppField("Topic (what do you need help with?)", topic, { topic = it }, singleLine = true, maxLength = 120)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
@@ -96,10 +132,12 @@ fun RequestHelpScreen(
             onClick = { onSubmit(subject, topic, details, date, time) },
             enabled = tutorAvailable,
             modifier = Modifier.fillMaxWidth()
-        ) { Text(if (tutorAvailable) "Send request" else "Not accepting requests") }
+        ) {
+            Text(if (tutorAvailable) "Send request" else "Not accepting requests at the moment")
+        }
     }
 
-    if (showDatePicker) {
+    if (showDatePicker && tutorAvailable) {
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
