@@ -100,7 +100,7 @@ private fun matchesMode(tutorMode: String, selectedMode: String): Boolean {
 
 @Composable
 fun TutorListCard(tutor: Tutor, onClick: () -> Unit) {
-    val isAvailable = RequestValidator.isTutorAcceptingRequests(tutor)
+    val isAvailable = tutor.acceptingRequests && !tutor.availability.equals("Not available", ignoreCase = true)
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -121,9 +121,10 @@ fun TutorListCard(tutor: Tutor, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    if (isAvailable) "${tutor.availability}  ·  ${tutor.mode}" else "Not accepting requests",
+                    if (isAvailable) "${tutor.availability}  ·  ${tutor.mode}" else "Not accepting requests at the moment",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isAvailable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                    color = if (isAvailable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    fontWeight = if (!isAvailable) FontWeight.Bold else FontWeight.Normal
                 )
             }
         }

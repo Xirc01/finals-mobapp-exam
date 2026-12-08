@@ -14,6 +14,7 @@ import compose.project.tutorapp.ui.components.*
 
 @Composable
 fun TutorProfileScreen(tutor: Tutor, canRequest: Boolean, onRequest: () -> Unit) {
+    val isAccepting = tutor.acceptingRequests && canRequest
     PageContent {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -33,6 +34,22 @@ fun TutorProfileScreen(tutor: Tutor, canRequest: Boolean, onRequest: () -> Unit)
                 }
             }
         }
+
+        if (!isAccepting) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "This tutor is currently not accepting requests at the moment.",
+                    modifier = Modifier.padding(14.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
         SectionTitle("About")
         Text(tutor.bio.ifBlank { "Registered Peer Tutor at University of Baguio." })
         SectionTitle("Subjects")
@@ -46,9 +63,13 @@ fun TutorProfileScreen(tutor: Tutor, canRequest: Boolean, onRequest: () -> Unit)
         SectionTitle("Mode")
         Text(tutor.mode.ifBlank { "Both" })
         Spacer(Modifier.height(10.dp))
-        Button(onClick = onRequest, enabled = canRequest, modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = onRequest,
+            enabled = isAccepting,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Text(
-                if (canRequest) "Request help" else "Not accepting requests",
+                if (isAccepting) "Request help" else "Not accepting requests at the moment",
                 modifier = Modifier.padding(vertical = 4.dp)
             )
         }
