@@ -30,15 +30,21 @@ import compose.project.tutorapp.ui.components.*
 fun FindTutorsScreen(tutors: List<Tutor>, sort: TutorSort, onTutor: (Tutor) -> Unit) {
     var query by remember { mutableStateOf("") }
     var selectedSubject by remember { mutableStateOf("All subjects") }
+    var selectedDay by remember { mutableStateOf("Any day") }
     var selectedMode by remember { mutableStateOf("Any mode") }
     var availableOnly by remember { mutableStateOf(false) }
+
     val subjects = listOf("All subjects") + tutors.flatMap { it.subjects }.distinct().sorted()
+    val days = listOf("Any day", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     val modes = listOf("Any mode", "Online", "On campus", "Both")
+
     val filtered = tutors
         .filter { tutor -> selectedSubject == "All subjects" || selectedSubject in tutor.subjects }
         .filter { tutor ->
-            selectedMode == "Any mode" || tutor.mode == selectedMode ||
-                    (tutor.mode == "Both" && selectedMode in listOf("Online", "On campus"))
+            selectedDay == "Any day" || tutor.availability.contains(selectedDay, ignoreCase = true)
+        }
+        .filter { tutor ->
+            matchesMode(tutor.mode, selectedMode)
         }
         .filter { tutor -> !availableOnly || RequestValidator.isTutorAcceptingRequests(tutor) }
         .filter { tutor ->
@@ -63,9 +69,10 @@ fun FindTutorsScreen(tutors: List<Tutor>, sort: TutorSort, onTutor: (Tutor) -> U
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FilterDropdown("Subject", selectedSubject, subjects) { selectedSubject = it }
+            FilterDropdown("Day", selectedDay, days) { selectedDay = it }
             FilterDropdown("Mode", selectedMode, modes) { selectedMode = it }
             OutlinedButton(onClick = { availableOnly = !availableOnly }) {
-                Text(if (availableOnly) "Available ✓" else "Available")
+                Text(if (availableOnly) "Accepting ✓" else "Accepting")
             }
         }
         Text(
@@ -80,6 +87,19 @@ fun FindTutorsScreen(tutors: List<Tutor>, sort: TutorSort, onTutor: (Tutor) -> U
                 TutorListCard(tutor, onClick = { onTutor(tutor) })
             }
         }
+    }
+}
+
+private fun matchesMode(tutorMode: String, selectedMode: String): Boolean {
+    if (selectedMode == "Any mode") return true
+    val modeLower = tutorMode.lowercase().trim()
+    val filterLower = selectedMode.lowercase().trim()
+
+    return when (filterLower) {
+        "online" -> modeLower == "online" || modeLower == "both" || modeLower.contains("online")
+        "on campus" -> modeLower == "on campus" || modeLower == "both" || modeLower.contains("campus")
+        "both" -> modeLower == "both"
+        else -> modeLower == filterLower || modeLower.contains(filterLower)
     }
 }
 
