@@ -29,11 +29,11 @@ dependencies {
 }
 
 android {
-    namespace = "com.mobapp.tutor"
+    namespace = "compose.project.tutorapp"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.mobapp.tutor"
+        applicationId = "compose.project.tutorapp"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1

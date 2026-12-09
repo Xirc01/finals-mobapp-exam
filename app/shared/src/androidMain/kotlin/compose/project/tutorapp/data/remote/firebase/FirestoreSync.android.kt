@@ -18,8 +18,8 @@ import java.net.URL
 import kotlin.system.exitProcess
 
 actual object FirestoreSync {
-    private const val PROJECT_ID = "project-peer-tutor-37d06"
-    private const val API_KEY = "AIzaSyCquOLfDu5OlYyglKUbKuph8Qn0mBhmmGw"
+    private const val PROJECT_ID = "project-peer-tutor"
+    private const val API_KEY = "AIzaSyBriQ0lTfYNncJtKoFeElBaelzhXiM9ubk"
     private const val BASE_URL = "https://firestore.googleapis.com/v1/projects/$PROJECT_ID/databases/(default)/documents"
 
     actual suspend fun checkUserExists(email: String): Boolean = withContext(Dispatchers.IO) {
