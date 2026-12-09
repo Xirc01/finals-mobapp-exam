@@ -375,7 +375,13 @@ fun App() {
                 SettingsScreen(
                     state = state,
                     errorMessage = errorMessage,
-                    onNickname = { handleError { state.updateNickname(it) } },
+                    onNickname = {
+                        handleError {
+                            state.updateNickname(it)
+                            confirmationTitle = "Nickname saved"
+                            confirmationMessage = "Your display nickname has been saved."
+                        }
+                    },
                     onSignOut = {
                         state.signOut()
                         backStack.clear()

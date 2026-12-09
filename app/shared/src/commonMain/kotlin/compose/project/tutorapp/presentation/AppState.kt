@@ -87,8 +87,13 @@ class AppState(
         }
 
         val googleName = displayName?.trim()?.ifBlank { null } ?: formattedHandle
-        this.name = googleName
-        storage.put(KEY_NAME, googleName)
+        // A nickname belongs to an account, not to a single signed-in session.
+        // Prefer the account's saved nickname so a Google sign-in does not replace it.
+        val savedNickname = storage.get(nicknameKey(cleanedEmail))
+            ?.trim()
+            ?.ifBlank { null }
+        this.name = savedNickname ?: googleName
+        storage.put(KEY_NAME, this.name)
 
         val savedRole = storage.get("user.role.$cleanedEmail")
             ?.let { runCatching { UserRole.valueOf(it) }.getOrNull() }
@@ -147,6 +152,10 @@ class AppState(
         val previousName = name
         name = cleanedName
         storage.put(KEY_NAME, cleanedName)
+        if (userEmail.isNotBlank()) {
+            storage.put(nicknameKey(userEmail), cleanedName)
+            FirestoreSync.syncUser(userEmail, cleanedName, role?.name)
+        }
         val updatedRequests = requests.map { request ->
             request.copy(
                 studentName = if (request.studentName == previousName) cleanedName else request.studentName,
@@ -399,10 +408,14 @@ class AppState(
     private fun loadSubjects(): List<String> =
         storage.get(KEY_SUBJECTS)?.let(RecordCodec::decode).orEmpty()
 
+    private fun nicknameKey(email: String): String =
+        "$KEY_NICKNAME_BY_EMAIL.${email.trim().lowercase()}"
+
     private companion object {
         const val SELF_TUTOR_ID = "self"
         const val KEY_ROLE = "user.role"
         const val KEY_NAME = "user.nickname"
+        const val KEY_NICKNAME_BY_EMAIL = "user.nickname.by-email"
         const val KEY_EMAIL = "user.email"
         const val KEY_THEME = "settings.theme"
         const val KEY_SORT = "settings.sort"
