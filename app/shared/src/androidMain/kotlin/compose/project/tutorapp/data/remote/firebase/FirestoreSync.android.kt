@@ -41,6 +41,26 @@ actual object FirestoreSync {
         }
     }
 
+    actual suspend fun fetchUserDisplayName(email: String): String = withContext(Dispatchers.IO) {
+        if (email.isBlank()) return@withContext ""
+        try {
+            val docId = email.trim().lowercase().replace(".", "_")
+            val url = URI.create("$BASE_URL/users/$docId?key=$API_KEY").toURL()
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "GET"
+            if (conn.responseCode == 200) {
+                val json = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                extractField(json, "displayName")
+            } else {
+                conn.disconnect()
+                ""
+            }
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
     actual fun syncUser(email: String, name: String, role: String?) {
         if (email.isBlank()) return
         CoroutineScope(Dispatchers.IO).launch {

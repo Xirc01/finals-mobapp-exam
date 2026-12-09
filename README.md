@@ -7,7 +7,7 @@ screens in `Peer-Tutor-Wireframes-Student_and_Honor_Society.pdf`.
 ## Features
 
 - Choose a student or tutor role and set a display nickname.
-- Search tutors by name or subject; filter by subject, availability, and meeting mode.
+- Search tutors by name or subject; filter by subject, weekday, meeting mode, and accepting-request status.
 - View tutor bios, subjects, schedules, and meeting modes, then send a help request.
 - Review, accept, decline, or cancel requests. Conflicting accepted sessions cannot
   be booked at overlapping times.
@@ -15,9 +15,12 @@ screens in `Peer-Tutor-Wireframes-Student_and_Honor_Society.pdf`.
 - Edit a tutor profile and manage accepting requests.
 - Filter request lists and adjust the app theme, tutor sorting, and nickname.
 
-The app runs locally with sample tutor profiles. Requests, profile settings, and
-session notes are stored on the device; there is no account sign-in or remote
-sync. The app does not collect student numbers or passwords.
+The app uses Google sign-in with an `@s.ubaguio.edu` email on supported
+platforms. User, tutor-profile, and request data are stored on-device and are
+also synchronized with Firestore on Android and desktop. Session notes and
+reminder preferences remain on-device. iOS authentication and Firestore
+integration are not implemented yet. The app does not collect student numbers
+or passwords.
 
 ## Build and test
 
@@ -28,11 +31,22 @@ sync. The app does not collect student numbers or passwords.
 
 Shared Compose code is in `app/shared/src/commonMain`. Local preferences use
 Android SharedPreferences, iOS UserDefaults, and Java Preferences on desktop.
+See [PROJECT_DOCUMENTATION.md](PROJECT_DOCUMENTATION.md) for a walkthrough from
+the welcome page through request creation, storage, and Firestore sync, plus
+the current platform limitations.
+See [CAPSTONE_DEFENSE_QA.md](CAPSTONE_DEFENSE_QA.md) for likely defense
+questions and project-specific suggested answers.
+
+Watch the narrated [data-flow video](PROJECT_DATA_FLOW.mp4) or open the
+[PowerPoint source deck](PROJECT_DATA_FLOW.pptx) to follow the walkthrough
+slide by slide.
 
 ## Code organization
 
 - `data/local` and `data/repository` load and save app data through the platform
-  storage adapter.
+  preferences adapter.
+- `data/remote/firebase` contains the Google sign-in and Firestore sync
+  implementations. Remote functionality differs by platform.
 - `domain/model`, `domain/repository`, `domain/usecase`, and `domain/validation`
   contain the app's business types, operations, and input rules.
 - `presentation` holds the shared app state; `di/AppContainer` wires it to the
@@ -40,5 +54,7 @@ Android SharedPreferences, iOS UserDefaults, and Java Preferences on desktop.
 - `ui/screens`, `ui/navigation`, `ui/components`, and `ui/theme` contain the
   Compose interface.
 
-Remote APIs and Room database folders are intentionally unused: this version
-uses local preferences and does not have a configured backend or Room dependency.
+This project does not use Room or SQL. It uses platform preferences locally and
+Firestore documents for remote user, tutor, and request data on Android and
+desktop. The `server` module is a separate Ktor greeting endpoint, not the
+backend used by the app's repositories.

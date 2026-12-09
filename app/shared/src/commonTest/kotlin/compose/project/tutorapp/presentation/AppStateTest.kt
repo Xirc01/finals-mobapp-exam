@@ -38,6 +38,17 @@ class AppStateTest {
     }
 
     @Test
+    fun nicknamePersistsAfterSignOutAndRestart() {
+        val storage = MemoryStorage()
+        val state = AppContainer.createAppState(storage)
+        state.start(UserRole.STUDENT, "Original Name")
+        state.updateNickname("My Nickname")
+        state.signOut()
+
+        assertEquals("My Nickname", AppContainer.createAppState(storage).name)
+    }
+
+    @Test
     fun acceptedSessionsPreventOverlappingRequestsAndPersistStatus() {
         val storage = MemoryStorage()
         val state = AppContainer.createAppState(storage)

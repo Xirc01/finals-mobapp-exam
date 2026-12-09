@@ -70,7 +70,7 @@ class AppState(
         private set
     var isOffline by mutableStateOf(false)
 
-    fun signInWithGoogleEmail(email: String, displayName: String? = null, uid: String = "") {
+    suspend fun signInWithGoogleEmail(email: String, displayName: String? = null, uid: String = "") {
         AuthValidator.validateStudentEmail(email)
         val cleanedEmail = email.trim().lowercase()
         this.userEmail = cleanedEmail
@@ -87,8 +87,13 @@ class AppState(
         }
 
         val googleName = displayName?.trim()?.ifBlank { null } ?: formattedHandle
-        this.name = googleName
-        storage.put(KEY_NAME, googleName)
+        val accountNicknameKey = "$KEY_NICKNAME_PREFIX.$cleanedEmail"
+        val localNickname = storage.get(accountNicknameKey)?.trim().orEmpty()
+        val remoteNickname = FirestoreSync.fetchUserDisplayName(cleanedEmail).trim()
+        val resolvedName = localNickname.ifBlank { remoteNickname.ifBlank { googleName } }
+        this.name = resolvedName
+        storage.put(KEY_NAME, resolvedName)
+        storage.put(accountNicknameKey, resolvedName)
 
         val savedRole = storage.get("user.role.$cleanedEmail")
             ?.let { runCatching { UserRole.valueOf(it) }.getOrNull() }
@@ -97,7 +102,7 @@ class AppState(
             storage.put(KEY_ROLE, savedRole.name)
         }
 
-        FirestoreSync.syncUser(cleanedEmail, googleName, this.role?.name)
+        FirestoreSync.syncUser(cleanedEmail, resolvedName, this.role?.name)
     }
 
     fun selectRole(role: UserRole) {
@@ -135,7 +140,6 @@ class AppState(
         requestRepository.clearAllRequests()
         storage.remove(KEY_ROLE)
         storage.remove(KEY_EMAIL)
-        storage.remove(KEY_NAME)
         storage.remove(KEY_BIO)
         storage.remove(KEY_SUBJECTS)
         storage.remove(KEY_AVAILABILITY)
@@ -147,6 +151,10 @@ class AppState(
         val previousName = name
         name = cleanedName
         storage.put(KEY_NAME, cleanedName)
+        if (userEmail.isNotBlank()) {
+            storage.put("$KEY_NICKNAME_PREFIX.$userEmail", cleanedName)
+            FirestoreSync.syncUser(userEmail, cleanedName, role?.name)
+        }
         val updatedRequests = requests.map { request ->
             request.copy(
                 studentName = if (request.studentName == previousName) cleanedName else request.studentName,
@@ -160,6 +168,8 @@ class AppState(
         if (updatedRequests != requests) {
             requests = updatedRequests
             requestRepository.saveRequests(updatedRequests)
+            updatedRequests.filter { it.studentName == cleanedName || it.tutorName == cleanedName }
+                .forEach(FirestoreSync::syncRequest)
         }
         if (role == UserRole.TUTOR) {
             tutors = tutors.map { if (it.id == SELF_TUTOR_ID) it.copy(name = cleanedName) else it }
@@ -403,6 +413,7 @@ class AppState(
         const val SELF_TUTOR_ID = "self"
         const val KEY_ROLE = "user.role"
         const val KEY_NAME = "user.nickname"
+        const val KEY_NICKNAME_PREFIX = "user.nickname.account"
         const val KEY_EMAIL = "user.email"
         const val KEY_THEME = "settings.theme"
         const val KEY_SORT = "settings.sort"
